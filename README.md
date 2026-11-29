@@ -66,6 +66,10 @@ docker compose up --build
 # Install Python dependencies
 pip install -r backend/requirements.txt
 
+# Download the S-BERT model into a flat local snapshot
+# (avoids the Windows 260-character MAX_PATH limit)
+python3 scripts/download_sbert_model.py
+
 # Run offline indexing (builds Inverted Index & S-BERT embeddings)
 python3 -m backend.app.engine.indexer
 
@@ -84,11 +88,17 @@ npm run dev
 ```
 Open [http://localhost:5173](http://localhost:5173) in your browser.
 
+### 4. Windows Long-Path Note
+
+If the project lives in a deeply nested folder (for example under OneDrive), the default Hugging Face cache path can exceed the 260-character `MAX_PATH` limit when `LongPathsEnabled=0`. The model download then appears to finish while loading fails with `FileNotFoundError` on `config_sentence_transformers.json`.
+
+`scripts/download_sbert_model.py` writes a flat snapshot to `models/cache/sbert-model`, which `SBERTEngine` prefers automatically. Keep that folder pinned in OneDrive ("Always keep on this device") so Files On-Demand does not dehydrate the model files.
+
 ---
 
 ## Running Test Suite
 
-Run the complete backend test suite (161 automated tests):
+Run the complete backend test suite (164 automated tests):
 
 ```bash
 PYTHONPATH=. pytest tests/ -v

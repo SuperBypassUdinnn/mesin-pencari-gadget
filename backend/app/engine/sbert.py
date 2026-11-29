@@ -17,6 +17,8 @@ class SBERTEngine:
     downloading heavy models.
     """
 
+    LOCAL_MODEL_DIRNAME = "sbert-model"
+
     def __init__(
         self,
         model_name: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
@@ -41,6 +43,22 @@ class SBERTEngine:
         content = str(item.get("content", ""))
         return (title + " " + content).strip()
 
+    def _resolve_model_source(self) -> str:
+        """Return the path of a flat local snapshot when one is available.
+
+        Hugging Face's default cache layout nests files under
+        ``blobs/<hash>`` and ``snapshots/<commit>/<filename>``. On Windows
+        installations without long-path support (``LongPathsEnabled=0``)
+        those nested paths can exceed the 260-character ``MAX_PATH`` limit,
+        which makes model loading fail even though the download succeeded.
+        A flat snapshot placed at ``<cache_dir>/sbert-model`` keeps the path
+        short, so it is preferred over the remote model ID.
+        """
+        local_dir = os.path.join(self.cache_dir, self.LOCAL_MODEL_DIRNAME)
+        if os.path.isfile(os.path.join(local_dir, "config.json")):
+            return local_dir
+        return self.model_name
+
     def _ensure_model(self):
         """Load the SentenceTransformer model on first use.
 
@@ -62,7 +80,8 @@ class SBERTEngine:
             ) from exc
         try:
             os.makedirs(self.cache_dir, exist_ok=True)
-            self.model = SentenceTransformer(self.model_name, cache_folder=self.cache_dir)
+            source = self._resolve_model_source()
+            self.model = SentenceTransformer(source, cache_folder=self.cache_dir)
         except Exception as exc:
             raise RuntimeError(
                 f"Failed to load Sentence-BERT model '{self.model_name}' "
