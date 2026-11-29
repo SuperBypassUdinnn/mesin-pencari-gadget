@@ -66,6 +66,20 @@ class TestConstructor:
         eng = SBERTEngine(model_instance=mock_model)
         assert eng.model is mock_model
 
+    def test_resolve_prefers_flat_local_snapshot(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            local_dir = os.path.join(tmpdir, SBERTEngine.LOCAL_MODEL_DIRNAME)
+            os.makedirs(local_dir)
+            with open(os.path.join(local_dir, "config.json"), "w") as fh:
+                fh.write("{}")
+            eng = SBERTEngine(cache_dir=tmpdir)
+            assert eng._resolve_model_source() == local_dir
+
+    def test_resolve_falls_back_to_model_name(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            eng = SBERTEngine(model_name="custom/model", cache_dir=tmpdir)
+            assert eng._resolve_model_source() == "custom/model"
+
 
 class TestEncode:
     def test_returns_float32_array(self, engine: SBERTEngine) -> None:

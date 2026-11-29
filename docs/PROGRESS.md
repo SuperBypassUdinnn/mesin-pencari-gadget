@@ -80,6 +80,7 @@ Diagram alur berikut menjelaskan mana tugas yang **BISA DIKERJAKAN LANGSUNG (PAR
 | **[#13] Docs & UI: README 5 portal + pola UI** | Tim, via review | **CLOSED (100%)** | README, badge, pills, dead code dibersihkan ([Issue #13](https://github.com/SuperBypassUdinnn/mesin-pencari-gadget/issues/13)) |
 | **[#20] Refactor UI/UX: Glitch teks latensi, SpecsModal, & Mobile Segment** | Member 1 (Irfan Qadafi) | **CLOSED (100%)** | 5 perbaikan selesai: skor kontekstual, SpecsModal, ekspor JSON, dashboard informatif, segment mobile; 19 test Vitest hijau; merged via PR #23 ([Issue #20](https://github.com/SuperBypassUdinnn/mesin-pencari-gadget/issues/20)) |
 | **[#21] Security: Fix npm vulnerabilities & enforce CI/verify audit gate** | Member 2 (Fadhlurrahman Alaudin) | **CLOSED (100%)** | Vulnerabilities resolved (0 vuln); Gate 8 aktif di CI & verifier; merged via PR #22 ([Issue #21](https://github.com/SuperBypassUdinnn/mesin-pencari-gadget/issues/21)) |
+| **[#27] Bugfix: S-BERT gagal dimuat di path Windows > 260 karakter** | Member 2 (Fadhlurrahman Alaudin) | **IN REVIEW (100%)** | Snapshot datar `models/cache/sbert-model`, script unduh, dan catatan README; 164 test hijau, 8/8 gate ([Issue #27](https://github.com/SuperBypassUdinnn/mesin-pencari-gadget/issues/27), [PR #28](https://github.com/SuperBypassUdinnn/mesin-pencari-gadget/pull/28)) |
 
 ---
 
@@ -119,6 +120,7 @@ Diagram alur berikut menjelaskan mana tugas yang **BISA DIKERJAKAN LANGSUNG (PAR
 - [x] Implementasi REST API FastAPI dengan CORS dan endpoint lengkap (`backend/app/main.py`)
 - [x] Tambah alias root `/health` untuk health check tooling, payload identik dengan `/api/health` (diverifikasi 23 Nov 2026)
 - [x] Implementasi script offline indexer (`backend/app/engine/indexer.py`)
+- [x] Perbaiki kegagalan muat S-BERT pada path Windows lebih dari 260 karakter dengan snapshot lokal datar dan script `scripts/download_sbert_model.py` (Issue #27)
 *Tugas Integrasi:*
 - [x] Jalankan baseline benchmark evaluasi dan ekspor `evaluation_results/metrics_summary.json`
 - [x] Setup CI/CD GitHub Actions (`.github/workflows/ci.yml`) dan Branch Protection
