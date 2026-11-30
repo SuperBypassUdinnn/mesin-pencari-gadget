@@ -2,8 +2,15 @@
  * Vitest setup: force prefers-reduced-motion so framer-motion and the app's
  * own reduced-motion branches render final states instantly in happy-dom.
  * This also prevents WAAPI "animation canceled" abort noise on unmount.
+ *
+ * Loaded twice on purpose: via `test.setupFiles` in vite.config.js, and via
+ * an explicit import from every DOM test file so the patch is guaranteed to
+ * run even if a runner ignores setupFiles. All patches are idempotent.
  */
 const reducedQuery = "(prefers-reduced-motion: reduce)";
+
+// Every patch below is idempotent, so double-loading via setupFiles plus an
+// explicit import is safe.
 
 window.matchMedia = (query) => ({
   matches: query === reducedQuery,

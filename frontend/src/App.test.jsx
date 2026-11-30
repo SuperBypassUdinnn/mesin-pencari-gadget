@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import "./test/setup.js";
 import App from "./App.jsx";
 
 afterEach(() => cleanup());
