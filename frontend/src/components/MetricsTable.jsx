@@ -9,51 +9,101 @@ const METRIC_ROWS = [
   { key: "avg_latency_ms", label: "Latency (ms)" },
 ];
 
+const RELEVANCE_ROWS = METRIC_ROWS.filter(
+  (row) => row.key !== "avg_latency_ms"
+);
+
 export default function MetricsTable({ data }) {
   const bm25 = data?.bm25 || {};
   const sbert = data?.sbert || {};
+  const bm25RelevanceWins = RELEVANCE_ROWS.filter(
+    (row) => Number(bm25[row.key] ?? 0) > Number(sbert[row.key] ?? 0)
+  ).length;
 
   return (
-    <section className="panel p-6">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold text-slate-900">Perbandingan Metrik Evaluasi</h2>
-        <span className="text-xs font-medium text-slate-500 uppercase tracking-wider">
-          Okapi BM25 vs Sentence-BERT
-        </span>
+    <section className="panel overflow-hidden">
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-white/[0.06] px-5 py-4 sm:px-6">
+        <div>
+          <h2 className="font-display text-base font-bold text-white">
+            Perbandingan Metrik Evaluasi
+          </h2>
+          <p className="mt-0.5 text-xs text-slate-500">
+            Okapi BM25 vs Sentence-BERT pada ground truth yang sama.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/20 bg-amber-400/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-amber-300">
+            BM25 {bm25RelevanceWins}/{RELEVANCE_ROWS.length}
+          </span>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-400/20 bg-indigo-400/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-indigo-300">
+            S-BERT {RELEVANCE_ROWS.length - bm25RelevanceWins}/{RELEVANCE_ROWS.length}
+          </span>
+        </div>
       </div>
+
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[480px] border-collapse overflow-hidden rounded-xl border border-slate-200 text-left">
+        <table className="table-dark min-w-[480px]">
           <thead>
-            <tr className="bg-slate-50 border-b border-slate-200">
-              <th className="px-4 py-3 text-xs font-semibold text-slate-500 uppercase border-r border-slate-200 last:border-0">
-                Metrik
-              </th>
-              <th className="px-4 py-3 text-xs font-semibold text-slate-500 uppercase border-r border-slate-200 last:border-0">
-                Okapi BM25
-              </th>
-              <th className="px-4 py-3 text-xs font-semibold text-slate-500 uppercase last:border-0">
-                Sentence-BERT
-              </th>
+            <tr>
+              <th>Metrik</th>
+              <th>Okapi BM25</th>
+              <th>Sentence-BERT</th>
             </tr>
           </thead>
           <tbody>
-            {METRIC_ROWS.map((row) => (
-              <tr key={row.key} className="border-b border-slate-100 last:border-0">
-                <td className="px-4 py-3 text-sm text-slate-600 font-medium border-r border-slate-200 last:border-0">
-                  {row.label}
-                </td>
-                <td className="px-4 py-3 text-sm font-mono text-slate-900 border-r border-slate-200 last:border-0">
-                  {row.key === "avg_latency_ms"
-                    ? (bm25[row.key] ?? 0).toFixed(2)
-                    : (bm25[row.key] ?? 0).toFixed(3)}
-                </td>
-                <td className="px-4 py-3 text-sm font-mono text-slate-900 last:border-0">
-                  {row.key === "avg_latency_ms"
-                    ? (sbert[row.key] ?? 0).toFixed(2)
-                    : (sbert[row.key] ?? 0).toFixed(3)}
-                </td>
-              </tr>
-            ))}
+            {METRIC_ROWS.map((row) => {
+              const isLatency = row.key === "avg_latency_ms";
+              const bm25Value = Number(bm25[row.key] ?? 0);
+              const sbertValue = Number(sbert[row.key] ?? 0);
+              const bm25Wins = isLatency
+                ? bm25Value < sbertValue
+                : bm25Value > sbertValue;
+              const sbertWins = isLatency
+                ? sbertValue < bm25Value
+                : sbertValue > bm25Value;
+              const format = (value) =>
+                isLatency ? value.toFixed(2) : value.toFixed(3);
+
+              return (
+                <tr key={row.key}>
+                  <td className="font-medium text-slate-400">{row.label}</td>
+                  <td>
+                    <span
+                      className={`inline-flex items-center gap-2 font-mono ${
+                        bm25Wins
+                          ? "rounded-md bg-amber-400/[0.08] px-2 py-0.5 font-semibold text-amber-200"
+                          : "text-slate-300"
+                      }`}
+                    >
+                      {format(bm25Value)}
+                      {bm25Wins && (
+                        <span
+                          className="h-1.5 w-1.5 rounded-full bg-amber-300"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </span>
+                  </td>
+                  <td>
+                    <span
+                      className={`inline-flex items-center gap-2 font-mono ${
+                        sbertWins
+                          ? "rounded-md bg-indigo-400/[0.08] px-2 py-0.5 font-semibold text-indigo-200"
+                          : "text-slate-300"
+                      }`}
+                    >
+                      {format(sbertValue)}
+                      {sbertWins && (
+                        <span
+                          className="h-1.5 w-1.5 rounded-full bg-indigo-300"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </span>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

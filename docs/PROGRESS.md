@@ -3,7 +3,7 @@
 - **Proyek**: Mesin Pencari Ulasan & Spesifikasi Gadget (`mesin-pencari-gadget`)
 - **Mata Kuliah**: Penelusuran Informasi (Information Retrieval) 2025/2026
 - **Institusi**: FMIPA Universitas Syiah Kuala (USK)
-- **Status Terakhir**: Minggu 3 (Finalisasi Frontend & Kesiapan Demo)
+- **Status Terakhir**: Minggu 4 (Polish UI, Verifikasi, & Kesiapan Demo)
 
 > **ATURAN WAJIB WORKFLOW**:
 > 1. Setiap anggota tim atau AI agent yang menyelesaikan suatu tugas **WAJIB** mencentang checkbox (`- [x]`) pada dokumen ini sebelum membuat Pull Request (PR).
@@ -81,6 +81,7 @@ Diagram alur berikut menjelaskan mana tugas yang **BISA DIKERJAKAN LANGSUNG (PAR
 | **[#20] Refactor UI/UX: Glitch teks latensi, SpecsModal, & Mobile Segment** | Member 1 (Irfan Qadafi) | **CLOSED (100%)** | 5 perbaikan selesai: skor kontekstual, SpecsModal, ekspor JSON, dashboard informatif, segment mobile; 19 test Vitest hijau; merged via PR #23 ([Issue #20](https://github.com/SuperBypassUdinnn/mesin-pencari-gadget/issues/20)) |
 | **[#21] Security: Fix npm vulnerabilities & enforce CI/verify audit gate** | Member 2 (Fadhlurrahman Alaudin) | **CLOSED (100%)** | Vulnerabilities resolved (0 vuln); Gate 8 aktif di CI & verifier; merged via PR #22 ([Issue #21](https://github.com/SuperBypassUdinnn/mesin-pencari-gadget/issues/21)) |
 | **[#27] Bugfix: S-BERT gagal dimuat di path Windows > 260 karakter** | Member 2 (Fadhlurrahman Alaudin) | **CLOSED (100%)** | Snapshot datar `models/cache/sbert-model`, script unduh, dan catatan README; 164 test hijau, 8/8 gate; merged via PR #28 ([Issue #27](https://github.com/SuperBypassUdinnn/mesin-pencari-gadget/issues/27), [PR #28](https://github.com/SuperBypassUdinnn/mesin-pencari-gadget/pull/28)) |
+| **[#30] Redesign UI: Tema Gelap Premium, Hero Pencarian, & Dashboard Konsisten** | Member 1 (Irfan Qadafi) | **SELESAI (100%)** | Sistem warna ink, tipografi Plus Jakarta Sans, hero pencarian, panel kaca, dan penyelarasan seluruh komponen; 19 test Vitest hijau, build produksi sukses, 8/8 gate ([Issue #30](https://github.com/SuperBypassUdinnn/mesin-pencari-gadget/issues/30), [PR #31](https://github.com/SuperBypassUdinnn/mesin-pencari-gadget/pull/31)) |
 
 ---
 
@@ -106,6 +107,11 @@ Diagram alur berikut menjelaskan mana tugas yang **BISA DIKERJAKAN LANGSUNG (PAR
 - [x] Fungsikan ekspor hasil kedua engine ke JSON, hapus tombol bobot mati, dan aktifkan shortcut Split View di Navbar
 - [x] Tambahkan konteks skor, teks/tipe kueri pada dashboard evaluasi, dan matikan animasi chart Recharts
 - [x] Tambahkan segment switcher mobile `[Okapi BM25]` vs `[Sentence-BERT]` pada `SplitView.jsx`
+*Tugas Tindak Lanjut Issue #30:*
+- [x] Terapkan sistem warna ink, tipografi Plus Jakarta Sans, dan gradien merek yang konsisten di `tailwind.config.js` dan `index.css`
+- [x] Bangun hero pencarian dengan ringkasan korpus, saran kueri cepat, dan panel kaca di `SearchPage.jsx`
+- [x] Selaraskan Navbar, ResultCard, SplitView, SpecsModal, MetricsTable, dan MetricsBarChart dengan tema baru
+- [x] Pertahankan perilaku pencarian, ekspor JSON, modal spesifikasi, dan dashboard; 19 test Vitest hijau dan build produksi sukses
 
 ---
 

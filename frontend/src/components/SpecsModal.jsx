@@ -1,11 +1,53 @@
 import { useEffect } from "react";
-import { X, Layout, FileText, ChevronDown } from "lucide-react";
+import {
+  BatteryCharging,
+  Camera,
+  ChevronDown,
+  Cpu,
+  FileText,
+  HardDrive,
+  LayoutGrid,
+  MemoryStick,
+  Monitor,
+  X,
+} from "lucide-react";
 import { getSourceBadgeClass } from "../utils/sourceBadge.js";
 
 function formatSpecLabel(key) {
   return String(key)
     .replace(/_/g, " ")
     .replace(/\b\w/g, (character) => character.toUpperCase());
+}
+
+function specIcon(key) {
+  const normalized = String(key).toLowerCase();
+  if (normalized.includes("chip") || normalized.includes("processor") || normalized.includes("cpu")) {
+    return Cpu;
+  }
+  if (normalized.includes("ram") || normalized.includes("memory")) {
+    return MemoryStick;
+  }
+  if (
+    normalized.includes("storage") ||
+    normalized.includes("rom") ||
+    normalized.includes("penyimpanan")
+  ) {
+    return HardDrive;
+  }
+  if (
+    normalized.includes("screen") ||
+    normalized.includes("display") ||
+    normalized.includes("layar")
+  ) {
+    return Monitor;
+  }
+  if (normalized.includes("battery") || normalized.includes("baterai")) {
+    return BatteryCharging;
+  }
+  if (normalized.includes("camera") || normalized.includes("kamera")) {
+    return Camera;
+  }
+  return LayoutGrid;
 }
 
 export default function SpecsModal({ document: doc, onClose }) {
@@ -35,24 +77,39 @@ export default function SpecsModal({ document: doc, onClose }) {
       aria-label="Spesifikasi teknis"
     >
       <div
-        className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm"
+        className="fixed inset-0 bg-ink-950/80 backdrop-blur-md"
         onClick={onClose}
         aria-hidden="true"
       />
       <div
-        className="relative flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden panel"
+        className="panel relative flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-slate-200 bg-slate-50 px-4 py-3 sm:px-6 sm:py-4">
-          <h2 className="min-w-0 break-words pr-2 text-base font-bold text-slate-900 sm:text-lg">
-            Spesifikasi: {doc.title}
-          </h2>
+        <div
+          aria-hidden="true"
+          className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-300/60 to-transparent"
+        />
+
+        <div className="flex items-start justify-between gap-3 border-b border-white/[0.08] bg-white/[0.02] px-4 py-4 sm:px-6 sm:py-5">
+          <div className="flex min-w-0 items-start gap-3">
+            <span className="icon-tile h-10 w-10 shrink-0 text-sky-300">
+              <LayoutGrid size={18} strokeWidth={1.8} aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500">
+                Detail dokumen
+              </p>
+              <h2 className="mt-1 min-w-0 break-words pr-2 font-display text-base font-bold text-white sm:text-lg">
+                {doc.title}
+              </h2>
+            </div>
+          </div>
           <button
             onClick={onClose}
-            className="shrink-0 rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-200 hover:text-slate-900"
+            className="shrink-0 rounded-lg border border-white/10 bg-white/[0.04] p-1.5 text-slate-400 transition-colors hover:border-white/20 hover:bg-white/[0.08] hover:text-white"
             aria-label="Tutup modal"
           >
-            <X size={20} strokeWidth={2.25} />
+            <X size={18} strokeWidth={2.2} aria-hidden="true" />
           </button>
         </div>
 
@@ -61,58 +118,73 @@ export default function SpecsModal({ document: doc, onClose }) {
             <span className={getSourceBadgeClass(doc.source)}>
               [{doc.source || "Sumber"}]
             </span>
-            <span className="badge border border-slate-200 bg-slate-100 text-slate-600">
+            <span className="badge border border-white/10 bg-white/[0.04] text-slate-300">
               {doc.category || "Gadget"}
             </span>
             <span className="text-xs text-slate-500">{doc.date || "-"}</span>
           </div>
 
           <section>
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-700">
-                <Layout size={16} strokeWidth={1.5} className="text-slate-500" />
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-200">
+                <LayoutGrid
+                  size={16}
+                  strokeWidth={1.6}
+                  className="text-sky-300"
+                  aria-hidden="true"
+                />
                 Spesifikasi Teknis
               </h3>
-              <span className="text-xs text-slate-400">
+              <span className="rounded-md border border-white/[0.08] bg-white/[0.03] px-2 py-0.5 font-mono text-[10px] text-slate-500">
                 {specEntries.length} atribut
               </span>
             </div>
 
             {specEntries.length > 0 ? (
               <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {specEntries.map(([key, value]) => (
-                  <div
-                    key={key}
-                    className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5"
-                  >
-                    <dt className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                      {formatSpecLabel(key)}
-                    </dt>
-                    <dd className="mt-0.5 break-words text-sm font-medium leading-snug text-slate-900">
-                      {String(value)}
-                    </dd>
-                  </div>
-                ))}
+                {specEntries.map(([key, value]) => {
+                  const Icon = specIcon(key);
+                  return (
+                    <div
+                      key={key}
+                      className="group rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-2.5 transition-colors hover:border-sky-300/20 hover:bg-white/[0.045]"
+                    >
+                      <dt className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+                        <Icon
+                          size={12}
+                          strokeWidth={1.7}
+                          className="text-sky-300/70"
+                          aria-hidden="true"
+                        />
+                        {formatSpecLabel(key)}
+                      </dt>
+                      <dd className="mt-1 break-words text-sm font-medium leading-snug text-slate-100">
+                        {String(value)}
+                      </dd>
+                    </div>
+                  );
+                })}
               </dl>
             ) : (
-              <p className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-3 text-sm text-slate-500">
+              <p className="rounded-xl border border-dashed border-white/10 bg-white/[0.02] px-4 py-3 text-sm text-slate-500">
                 Spesifikasi teknis belum terekstrak untuk dokumen ini.
               </p>
             )}
           </section>
 
           <section>
-            <details className="group overflow-hidden rounded-xl border border-slate-200 bg-white">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-3 py-3 transition-colors hover:bg-slate-50 [&::-webkit-details-marker]:hidden sm:px-4">
-                <span className="flex items-center gap-2 text-sm font-semibold text-slate-700">
+            <details className="group overflow-hidden rounded-xl border border-white/[0.08] bg-white/[0.02]">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-3 py-3 transition-colors hover:bg-white/[0.04] [&::-webkit-details-marker]:hidden sm:px-4">
+                <span className="flex items-center gap-2 text-sm font-semibold text-slate-200">
                   <FileText
                     size={16}
-                    strokeWidth={1.5}
-                    className="text-slate-500"
+                    strokeWidth={1.6}
+                    className="text-violet-300"
+                    aria-hidden="true"
                   />
                   Ulasan Lengkap
                 </span>
-                <span className="flex items-center gap-2 text-xs text-slate-400">
+                <span className="flex items-center gap-2 text-xs text-slate-500">
                   {reviewWordCount > 0
                     ? `${reviewWordCount} kata`
                     : "Tidak tersedia"}
@@ -120,11 +192,12 @@ export default function SpecsModal({ document: doc, onClose }) {
                     size={16}
                     strokeWidth={1.75}
                     className="transition-transform group-open:rotate-180"
+                    aria-hidden="true"
                   />
                 </span>
               </summary>
-              <div className="border-t border-slate-100 px-3 py-3 sm:px-4">
-                <p className="whitespace-pre-line break-words text-sm leading-relaxed text-slate-600">
+              <div className="border-t border-white/[0.06] px-3 py-3 sm:px-4">
+                <p className="whitespace-pre-line break-words text-sm leading-relaxed text-slate-400">
                   {reviewText || "Konten ulasan tidak tersedia."}
                 </p>
               </div>
@@ -136,7 +209,7 @@ export default function SpecsModal({ document: doc, onClose }) {
                 href={doc.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-primary-600 hover:underline"
+                className="text-sky-300 hover:text-sky-200 hover:underline"
               >
                 {doc.url}
               </a>
@@ -144,7 +217,7 @@ export default function SpecsModal({ document: doc, onClose }) {
           </section>
         </div>
 
-        <div className="border-t border-slate-200 bg-slate-50 px-4 py-3 sm:px-6 sm:py-4">
+        <div className="border-t border-white/[0.08] bg-white/[0.02] px-4 py-3 sm:px-6 sm:py-4">
           <button onClick={onClose} className="btn-primary w-full">
             Tutup
           </button>
