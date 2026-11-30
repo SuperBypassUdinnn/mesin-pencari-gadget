@@ -171,6 +171,16 @@
   .skeleton {
     @apply animate-shimmer rounded-lg bg-[linear-gradient(90deg,rgba(255,255,255,0.04),rgba(255,255,255,0.09),rgba(255,255,255,0.04))] bg-[length:200%_100%];
   }
+
+  .score-bar-fill {
+    animation: grow-x 0.5s ease-out both;
+  }
+}
+
+@keyframes grow-x {
+  from {
+    width: 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

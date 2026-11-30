@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { motion } from "framer-motion";
 import { Cpu, Download, Sparkles, Timer } from "lucide-react";
 import ResultCard from "./ResultCard.jsx";
 import {
@@ -9,8 +10,9 @@ import {
 
 const ENGINE_BM25 = "bm25";
 const ENGINE_SBERT = "sbert";
+const SKELETON_ROWS = 3;
 
-function EngineHeader({ tone, icon: Icon, title, subtitle, latency, count }) {
+function EngineHeader({ tone, icon: Icon, title, subtitle, latency }) {
   return (
     <div className="mb-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -28,16 +30,42 @@ function EngineHeader({ tone, icon: Icon, title, subtitle, latency, count }) {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 py-1.5 font-mono text-[11px] font-semibold text-slate-300">
-            <Timer size={12} strokeWidth={1.8} aria-hidden="true" />
-            {(Number(latency) || 0).toFixed(1)} ms
-          </span>
-          <span className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold ${tone.count}`}>
-            {count} hasil
-          </span>
-        </div>
+        <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 py-1.5 font-mono text-[11px] font-semibold text-slate-300">
+          <Timer size={12} strokeWidth={1.8} aria-hidden="true" />
+          {(Number(latency) || 0).toFixed(1)} ms
+        </span>
       </div>
+    </div>
+  );
+}
+
+function ResultSkeleton() {
+  return (
+    <div className="panel-soft p-4" aria-hidden="true">
+      <div className="mb-3 flex items-center justify-between">
+        <div className="skeleton h-5 w-24" />
+        <div className="skeleton h-4 w-14" />
+      </div>
+      <div className="skeleton mb-2 h-4 w-3/4" />
+      <div className="skeleton mb-3 h-3 w-full" />
+      <div className="skeleton h-3 w-2/3" />
+    </div>
+  );
+}
+
+function ResultList({ results, renderCard }) {
+  if (results.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-white/10 bg-white/[0.02] px-4 py-10 text-center">
+        <p className="text-sm text-slate-500">
+          Tidak ada hasil untuk kata kunci ini.
+        </p>
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-2.5">
+      {results.map((item, index) => renderCard(item, index))}
     </div>
   );
 }
@@ -49,6 +77,7 @@ export default function SplitView({
   sbertLatency,
   query = "",
   onResultClick,
+  loading = false,
 }) {
   const [activeEngine, setActiveEngine] = useState(ENGINE_BM25);
   const bm25MaxScore = bm25Results.reduce(
@@ -73,6 +102,40 @@ export default function SplitView({
       })
     );
   };
+
+  const renderBm25Card = (item, index) => (
+    <motion.div
+      key={item.id}
+      initial={{ opacity: 0, y: 14 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.32, delay: Math.min(index * 0.045, 0.5) }}
+    >
+      <ResultCard
+        item={item}
+        engine="bm25"
+        rank={index + 1}
+        maxScore={bm25MaxScore}
+        onResultClick={onResultClick}
+      />
+    </motion.div>
+  );
+
+  const renderSbertCard = (item, index) => (
+    <motion.div
+      key={item.id}
+      initial={{ opacity: 0, y: 14 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.32, delay: Math.min(index * 0.045, 0.5) }}
+    >
+      <ResultCard
+        item={item}
+        engine="sbert"
+        rank={index + 1}
+        maxScore={1}
+        onResultClick={onResultClick}
+      />
+    </motion.div>
+  );
 
   return (
     <section className="w-full">
@@ -120,42 +183,21 @@ export default function SplitView({
             className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-amber-300/60 to-transparent"
           />
           <EngineHeader
-            tone={{
-              tile: "text-amber-300",
-              count: "bg-amber-400/10 text-amber-200",
-            }}
+            tone={{ tile: "text-amber-300" }}
             icon={Cpu}
             title="Okapi BM25"
             subtitle="Leksikal probabilistik"
             latency={bm25Latency}
-            count={bm25Results.length}
           />
-          <div className="space-y-2.5">
-            {bm25Results.length === 0 ? (
-              <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-white/10 bg-white/[0.02] px-4 py-10 text-center">
-                <Cpu
-                  size={22}
-                  strokeWidth={1.5}
-                  className="mb-2 text-slate-600"
-                  aria-hidden="true"
-                />
-                <p className="text-sm text-slate-500">
-                  Tidak ada hasil untuk kata kunci ini.
-                </p>
-              </div>
-            ) : (
-              bm25Results.map((item, index) => (
-                <ResultCard
-                  key={item.id}
-                  item={item}
-                  engine="bm25"
-                  rank={index + 1}
-                  maxScore={bm25MaxScore}
-                  onResultClick={onResultClick}
-                />
-              ))
-            )}
-          </div>
+          {loading ? (
+            <div className="space-y-2.5">
+              {Array.from({ length: SKELETON_ROWS }).map((_, index) => (
+                <ResultSkeleton key={index} />
+              ))}
+            </div>
+          ) : (
+            <ResultList results={bm25Results} renderCard={renderBm25Card} />
+          )}
         </div>
 
         <div
@@ -168,75 +210,23 @@ export default function SplitView({
             className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-indigo-300/60 to-transparent"
           />
           <EngineHeader
-            tone={{
-              tile: "text-indigo-300",
-              count: "bg-indigo-400/10 text-indigo-200",
-            }}
+            tone={{ tile: "text-indigo-300" }}
             icon={Sparkles}
             title="Sentence-BERT"
             subtitle="Kemiripan semantik"
             latency={sbertLatency}
-            count={sbertResults.length}
           />
-          <div className="space-y-2.5">
-            {sbertResults.length === 0 ? (
-              <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-white/10 bg-white/[0.02] px-4 py-10 text-center">
-                <Sparkles
-                  size={22}
-                  strokeWidth={1.5}
-                  className="mb-2 text-slate-600"
-                  aria-hidden="true"
-                />
-                <p className="text-sm text-slate-500">
-                  Tidak ada hasil untuk kata kunci ini.
-                </p>
-              </div>
-            ) : (
-              sbertResults.map((item, index) => (
-                <ResultCard
-                  key={item.id}
-                  item={item}
-                  engine="sbert"
-                  rank={index + 1}
-                  maxScore={1}
-                  onResultClick={onResultClick}
-                />
-              ))
-            )}
-          </div>
+          {loading ? (
+            <div className="space-y-2.5">
+              {Array.from({ length: SKELETON_ROWS }).map((_, index) => (
+                <ResultSkeleton key={index} />
+              ))}
+            </div>
+          ) : (
+            <ResultList results={sbertResults} renderCard={renderSbertCard} />
+          )}
         </div>
       </div>
-
-      {query && (bm25Results.length > 0 || sbertResults.length > 0) && (
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <div className="panel-soft flex items-center gap-3 px-4 py-3">
-            <span className="icon-tile h-8 w-8 text-amber-300">
-              <Cpu size={14} strokeWidth={1.8} aria-hidden="true" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">
-                Latensi BM25
-              </p>
-              <p className="font-mono text-sm font-bold text-slate-100">
-                {(Number(bm25Latency) || 0).toFixed(1)} ms
-              </p>
-            </div>
-          </div>
-          <div className="panel-soft flex items-center gap-3 px-4 py-3">
-            <span className="icon-tile h-8 w-8 text-indigo-300">
-              <Sparkles size={14} strokeWidth={1.8} aria-hidden="true" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">
-                Latensi Sentence-BERT
-              </p>
-              <p className="font-mono text-sm font-bold text-slate-100">
-                {(Number(sbertLatency) || 0).toFixed(1)} ms
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
 
       <div className="mt-6 flex flex-col items-stretch justify-end gap-2 sm:flex-row sm:items-center">
         <span className="mr-auto hidden text-xs text-slate-500 sm:block">

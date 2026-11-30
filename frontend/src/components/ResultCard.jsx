@@ -65,7 +65,7 @@ export default function ResultCard({
             aria-hidden="true"
           >
             <div
-              className={`h-full rounded-full ${scoreBarClass}`}
+              className={`score-bar-fill h-full rounded-full ${scoreBarClass}`}
               style={{ width: `${scorePercent}%` }}
             />
           </div>

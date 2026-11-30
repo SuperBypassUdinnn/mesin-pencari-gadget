@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { BarChart3, Cpu, Menu, Search, X } from "lucide-react";
+import { BarChart3, Cpu, Database, Menu, Search, X } from "lucide-react";
 
 const NAV_ITEMS = [
   { id: "pencarian", label: "Pencarian", icon: Search },
   { id: "evaluasi", label: "Evaluasi", icon: BarChart3 },
+  { id: "analisis", label: "Analisis", icon: Database },
 ];
 
 export default function Navbar({ view, onChangeView }) {
@@ -71,21 +72,6 @@ export default function Navbar({ view, onChangeView }) {
               <span className="h-1.5 w-1.5 animate-pulse-soft rounded-full bg-emerald-400" />
               IR 2025/2026
             </span>
-            <button
-              type="button"
-              onClick={() => goTo("pencarian")}
-              className={`btn-ghost hidden items-center gap-2 sm:flex ${
-                view === "pencarian"
-                  ? "border-sky-300/30 bg-sky-400/10 text-sky-200"
-                  : ""
-              }`}
-              title="Buka tampilan komparasi Split View"
-              aria-label="Buka tampilan Split View"
-              aria-pressed={view === "pencarian"}
-            >
-              <BarChart3 size={16} strokeWidth={1.7} aria-hidden="true" />
-              <span className="text-xs font-semibold">Split View</span>
-            </button>
             <button
               type="button"
               className="btn-ghost px-3 md:hidden"

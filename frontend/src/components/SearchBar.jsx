@@ -67,7 +67,7 @@ export default function SearchBar({ value, onChange, onSearch, loading }) {
                   }}
                   onBlur={(event) => setInputValue(event.target.value)}
                   placeholder="Cari review atau spesifikasi gadget"
-                  className="input-field h-12 border-0 bg-transparent pl-12 pr-20 text-sm shadow-none focus:bg-transparent focus:ring-0 sm:text-base"
+                  className="input-field h-12 border-0 bg-transparent pl-12 pr-12 text-sm shadow-none focus:bg-transparent focus:ring-0 sm:text-base"
                   autoComplete="off"
                   spellCheck={false}
                   aria-label="Kata kunci pencarian gadget"
@@ -83,7 +83,6 @@ export default function SearchBar({ value, onChange, onSearch, loading }) {
                       <X size={17} strokeWidth={2.2} aria-hidden="true" />
                     </button>
                   )}
-                  <span className="kbd hidden sm:inline-flex">Enter</span>
                 </div>
               </div>
 
