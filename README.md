@@ -63,6 +63,12 @@ docker compose up --build
 
 ### 2. Backend Setup
 ```bash
+# Recommended: isolate dependencies so uvicorn resolves the pinned
+# torch / sentence-transformers. A bare system uvicorn without these
+# makes every S-BERT search fail with HTTP 503.
+python3 -m venv .venv
+source .venv/bin/activate   # Windows: .venv\Scripts\activate
+
 # Install Python dependencies
 pip install -r backend/requirements.txt
 
