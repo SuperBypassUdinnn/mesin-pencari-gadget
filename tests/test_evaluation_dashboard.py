@@ -87,11 +87,24 @@ def _iter_tags(code):
         name = code[j:k]
         m = k
         self_closing = False
+        # Attribute expressions are wrapped in braces and may legally contain
+        # ">" (arrow functions, ">=" comparisons). A ">" only ends the tag
+        # when no brace expression is open.
+        brace_depth = 0
         while m < n:
-            if code[m] == ">":
+            if code[m] == "{":
+                brace_depth += 1
+            elif code[m] == "}":
+                brace_depth = max(0, brace_depth - 1)
+            elif brace_depth == 0 and code[m] == ">":
                 m += 1
                 break
-            if code[m] == "/" and m + 1 < n and code[m + 1] == ">":
+            elif (
+                brace_depth == 0
+                and code[m] == "/"
+                and m + 1 < n
+                and code[m + 1] == ">"
+            ):
                 self_closing = True
                 m += 2
                 break
@@ -186,8 +199,8 @@ class TestEvaluationDashboardExists:
 
     def test_evaluation_dashboard_structure(self):
         content = _read("src/pages/EvaluationDashboard.jsx")
-        for token in ("MetricsTable", "MetricsBarChart", "reload", "latency",
-                      "MAP", "P@5"):
+        for token in ("MetricsTable", "MetricsBarChart", "ground_truth",
+                      "latency", "MAP", "P@5"):
             assert token in content, f"EvaluationDashboard.jsx missing token: {token}"
 
     def test_evaluation_dashboard_jsx_valid(self):

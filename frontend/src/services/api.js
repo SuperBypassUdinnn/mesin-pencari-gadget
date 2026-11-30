@@ -29,5 +29,22 @@ export const getEvaluation = async () => {
   return data;
 };
 
-export const api = { searchGadgets, getDocument, getHealth, getEvaluation };
+export const getCorpusStats = async () => {
+  const { data } = await apiClient.get("/corpus/stats");
+  return data;
+};
+
+export const getAnalysis = async (q) => {
+  const { data } = await apiClient.get("/analyze", { params: { q } });
+  return data;
+};
+
+export const api = {
+  searchGadgets,
+  getDocument,
+  getHealth,
+  getEvaluation,
+  getCorpusStats,
+  getAnalysis,
+};
 export default api;

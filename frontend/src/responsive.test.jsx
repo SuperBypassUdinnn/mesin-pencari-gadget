@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import "./test/setup.js";
 import Navbar from "./components/Navbar.jsx";
 import SearchBar from "./components/SearchBar.jsx";
 import ResultCard from "./components/ResultCard.jsx";
@@ -88,7 +89,11 @@ describe("Responsive layout contracts", () => {
     expect(columns.className).toContain("lg:flex-row");
     expect(screen.getByText("Okapi BM25")).toBeDefined();
     expect(screen.getByText("Sentence-BERT")).toBeDefined();
-    expect(screen.getAllByText("1 hasil").length).toBe(2);
+    // Per-engine latency stays in the column header; the redundant count
+    // chips were removed with the declutter pass.
+    expect(screen.getAllByText("1.3 ms").length).toBe(1);
+    expect(screen.getByText("18.0 ms")).toBeDefined();
+    expect(screen.queryByText("1 hasil")).toBeNull();
   });
 
   it("SplitView switches the visible mobile column with the segment control", () => {
@@ -237,15 +242,16 @@ describe("Responsive interactions", () => {
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
   });
 
-  it("Navbar Split View shortcut returns to the comparison view", () => {
+  it("Navbar drops the Split View shortcut and exposes the Analisis view", () => {
     const onChangeView = vi.fn();
-    render(<Navbar view="evaluasi" onChangeView={onChangeView} />);
+    render(<Navbar view="pencarian" onChangeView={onChangeView} />);
+
+    expect(screen.queryByText("Split View")).toBeNull();
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Buka tampilan Split View" })
+      screen.getAllByRole("button", { name: "Analisis" })[0]
     );
-
-    expect(onChangeView).toHaveBeenCalledWith("pencarian");
+    expect(onChangeView).toHaveBeenCalledWith("analisis");
   });
 
   it("SearchBar fills the input and triggers search from a suggestion pill", () => {

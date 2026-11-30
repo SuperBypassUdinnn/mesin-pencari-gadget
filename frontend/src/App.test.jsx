@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import "./test/setup.js";
 import App from "./App.jsx";
 
 afterEach(() => cleanup());
@@ -32,6 +33,35 @@ vi.mock("./services/api.js", () => ({
         ],
       },
       test_queries_count: 15,
+      queries: [
+        { id: "q01", query: "Xiaomi kamera Leica" },
+        { id: "q11", query: "HP baterai tahan lama" },
+      ],
+      ground_truth: { q01: ["yangcanggih_0136"], q11: ["gadgetren_0054"] },
+    }),
+    getCorpusStats: vi.fn().mockResolvedValue({
+      n_docs: 900,
+      sources: [{ name: "Jagat Review", count: 252 }],
+      categories: [{ name: "smartphone", count: 473 }],
+      date_range: { min: "2016-10-18", max: "2026-11-19" },
+      monthly: [{ month: "2024-01", count: 12 }],
+      spec_coverage: 77.22,
+      vocabulary: {
+        terms: 11802,
+        postings: 196672,
+        avg_doc_length_tokens: 388.89,
+        top_terms: [{ term: "review", df: 743, tf: 1040 }],
+      },
+      bm25: { k1: 1.5, b: 0.75, n_docs: 900, avgdl: 388.89 },
+    }),
+    getAnalysis: vi.fn().mockResolvedValue({
+      raw: "HP baterai tahan lama",
+      stages: {
+        cleaned: "hp baterai tahan lama",
+        tokens: ["hp", "baterai", "tahan", "lama"],
+        without_stopwords: ["hp", "baterai", "tahan"],
+        stemmed: ["hp", "baterai", "tahan"],
+      },
     }),
   },
 }));
@@ -42,6 +72,9 @@ describe("App Component", () => {
     expect(screen.getByText("Pencarian Gadget")).toBeDefined();
     expect(screen.getByText("Pencarian")).toBeDefined();
     expect(screen.getByText("Evaluasi")).toBeDefined();
+    expect(
+      screen.getAllByRole("button", { name: "Analisis" }).length
+    ).toBeGreaterThan(0);
   });
 
   it("switches to the evaluation dashboard when the Evaluasi tab is clicked", async () => {
@@ -58,5 +91,21 @@ describe("App Component", () => {
     ).toBeDefined();
     expect(screen.getAllByText("Eksak").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Semantik").length).toBeGreaterThan(0);
+  });
+
+  it("renders the corpus analysis page with charts and pipeline lab", async () => {
+    render(<App />);
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Analisis" })[0]);
+
+    expect(await screen.findByText("Analisis Korpus & Metodologi")).toBeDefined();
+    expect(screen.getByText("Dokumen terindeks")).toBeDefined();
+    expect(screen.getByText("Laboratorium pipeline preprocessing")).toBeDefined();
+    expect(screen.getByText("Timeline publikasi korpus")).toBeDefined();
+  });
+
+  it("no longer renders the redundant Split View navbar button", () => {
+    render(<App />);
+    expect(screen.queryByText("Split View")).toBeNull();
   });
 });

@@ -127,11 +127,24 @@ def _iter_tags(code):
         name = code[j:k]
         m = k
         self_closing = False
+        # Attribute expressions are wrapped in braces and may legally contain
+        # ">" (arrow functions, ">=" comparisons). A ">" only ends the tag
+        # when no brace expression is open.
+        brace_depth = 0
         while m < n:
-            if code[m] == ">":
+            if code[m] == "{":
+                brace_depth += 1
+            elif code[m] == "}":
+                brace_depth = max(0, brace_depth - 1)
+            elif brace_depth == 0 and code[m] == ">":
                 m += 1
                 break
-            if code[m] == "/" and m + 1 < n and code[m + 1] == ">":
+            elif (
+                brace_depth == 0
+                and code[m] == "/"
+                and m + 1 < n
+                and code[m + 1] == ">"
+            ):
                 self_closing = True
                 m += 2
                 break
