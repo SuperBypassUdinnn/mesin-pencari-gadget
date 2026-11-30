@@ -5,6 +5,7 @@ export default defineConfig({
   plugins: [react()],
   test: {
     environment: "happy-dom",
+    setupFiles: ["./src/test/setup.js"],
   },
   server: {
     port: 5173,
