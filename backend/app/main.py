@@ -6,6 +6,7 @@ from typing import Any, Dict, List, Optional
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
+from backend.app.corpus import build_corpus_stats
 from backend.app.db import init_db, get_all_documents
 from backend.app.engine.preprocessor import IndonesianPreprocessor
 from backend.app.engine.bm25 import BM25Engine
@@ -287,6 +288,46 @@ def create_app(
             "bm25": bm25_metrics,
             "sbert": sbert_metrics,
             "test_queries_count": len(test_queries),
+            "queries": [
+                {"id": item.get("id"), "query": item.get("query")}
+                for item in test_queries
+            ],
+            "ground_truth": {
+                query_id: sorted(doc_ids)
+                for query_id, doc_ids in ground_truth.items()
+            },
+        }
+
+    @app.get("/api/corpus/stats")
+    def corpus_stats() -> Dict[str, Any]:
+        if getattr(app.state, "corpus_stats", None) is None:
+            app.state.corpus_stats = build_corpus_stats(
+                list(app.state.docs.values()), processed_dir=processed_dir
+            )
+        return app.state.corpus_stats
+
+    @app.get("/api/analyze")
+    def analyze_query(q: str = Query(default="")) -> Dict[str, Any]:
+        query = (q or "").strip()
+        prep = app.state.preprocessor
+        cleaned = prep.clean_text(query) if prep is not None else query.lower()
+        tokens = prep.tokenize(cleaned) if prep is not None else cleaned.split()
+        without_stopwords = (
+            prep.remove_stopwords(list(tokens)) if prep is not None else list(tokens)
+        )
+        stemmed = (
+            prep.stem_tokens(list(without_stopwords))
+            if prep is not None
+            else list(without_stopwords)
+        )
+        return {
+            "raw": query,
+            "stages": {
+                "cleaned": cleaned,
+                "tokens": tokens,
+                "without_stopwords": without_stopwords,
+                "stemmed": stemmed,
+            },
         }
 
     return app

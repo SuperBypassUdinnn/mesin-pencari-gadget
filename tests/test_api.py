@@ -1,3 +1,5 @@
+import json
+
 from fastapi.testclient import TestClient
 
 from backend.app.db import init_db, insert_document
@@ -35,32 +37,39 @@ class ExplodingSBERT:
         )
 
 
-def build_app():
+SAMPLE_DOCS = [
+    {
+        "id": "doc1",
+        "title": "Review Xiaomi 13T",
+        "source": "Gadgetren",
+        "url": "https://gadgetren.com/xiaomi-13t",
+        "category": "smartphone",
+        "date": "2024-01-15",
+        "specs": {"chipset": "Dimensity 8200 Ultra", "ram": "12GB"},
+        "content": "Xiaomi 13T adalah smartphone dengan kamera Leica dan layar 120Hz.",
+    },
+    {
+        "id": "doc2",
+        "title": "Samsung Galaxy S24 Review",
+        "source": "Gadgetren",
+        "url": "https://gadgetren.com/samsung-s24",
+        "category": "smartphone",
+        "date": "2024-02-20",
+        "specs": {"chipset": "Snapdragon 8 Gen 2", "ram": "8GB"},
+        "content": "Samsung Galaxy S24 dilengkapi dengan layar AMOLED dan kamera 50MP.",
+    },
+]
+
+
+def _seed_documents():
     conn = init_db(":memory:")
-    docs = [
-        {
-            "id": "doc1",
-            "title": "Review Xiaomi 13T",
-            "source": "Gadgetren",
-            "url": "https://gadgetren.com/xiaomi-13t",
-            "category": "smartphone",
-            "date": "2024-01-15",
-            "specs": {"chipset": "Dimensity 8200 Ultra", "ram": "12GB"},
-            "content": "Xiaomi 13T adalah smartphone dengan kamera Leica dan layar 120Hz.",
-        },
-        {
-            "id": "doc2",
-            "title": "Samsung Galaxy S24 Review",
-            "source": "Gadgetren",
-            "url": "https://gadgetren.com/samsung-s24",
-            "category": "smartphone",
-            "date": "2024-02-20",
-            "specs": {"chipset": "Snapdragon 8 Gen 2", "ram": "8GB"},
-            "content": "Samsung Galaxy S24 dilengkapi dengan layar AMOLED dan kamera 50MP.",
-        },
-    ]
-    for doc in docs:
+    for doc in SAMPLE_DOCS:
         insert_document(conn, doc)
+    return conn
+
+
+def build_app():
+    conn = _seed_documents()
 
     bm25 = MockBM25({"xiaomi 13t": [("doc1", 0.8), ("doc2", 0.2)]})
     sbert = MockSBERT({"xiaomi": [("doc2", 0.9), ("doc1", 0.4)]})
@@ -92,30 +101,7 @@ class TestHealth:
 
 class TestEngineFailureHandling:
     def _build_app_with_failing_sbert(self):
-        conn = init_db(":memory:")
-        for doc in [
-            {
-                "id": "doc1",
-                "title": "Review Xiaomi 13T",
-                "source": "Gadgetren",
-                "url": "https://gadgetren.com/xiaomi-13t",
-                "category": "smartphone",
-                "date": "2024-01-15",
-                "specs": {"chipset": "Dimensity 8200 Ultra"},
-                "content": "Xiaomi 13T adalah smartphone dengan kamera Leica.",
-            },
-            {
-                "id": "doc2",
-                "title": "Samsung Galaxy S24 Review",
-                "source": "Gadgetren",
-                "url": "https://gadgetren.com/samsung-s24",
-                "category": "smartphone",
-                "date": "2024-02-20",
-                "specs": {"chipset": "Snapdragon 8 Gen 2"},
-                "content": "Samsung Galaxy S24 dilengkapi layar AMOLED.",
-            },
-        ]:
-            insert_document(conn, doc)
+        conn = _seed_documents()
         return create_app(
             db_conn=conn,
             bm25_engine=MockBM25({"xiaomi 13t": [("doc1", 0.8), ("doc2", 0.2)]}),
@@ -265,3 +251,77 @@ class TestEvaluation:
         assert "bm25" in body
         assert "sbert" in body
         assert "test_queries_count" in body
+
+    def test_evaluation_includes_queries_and_ground_truth(self):
+        client = TestClient(build_app())
+        response = client.get("/api/evaluation")
+        assert response.status_code == 200
+        body = response.json()
+        assert len(body["queries"]) == body["test_queries_count"]
+        assert set(body["ground_truth"].keys()) == {
+            item["id"] for item in body["queries"]
+        }
+        first = body["queries"][0]
+        assert body["ground_truth"][first["id"]], "ground truth must not be empty"
+        assert all(isinstance(doc_id, str) for doc_id in body["ground_truth"][first["id"]])
+
+
+class TestCorpusAnalytics:
+    def test_corpus_stats_without_index_file(self, tmp_path):
+        client = TestClient(
+            create_app(db_conn=_seed_documents(), processed_dir=str(tmp_path))
+        )
+        response = client.get("/api/corpus/stats")
+        assert response.status_code == 200
+        body = response.json()
+        assert body["n_docs"] == 2
+        assert sum(source["count"] for source in body["sources"]) == 2
+        assert sum(category["count"] for category in body["categories"]) == 2
+        assert body["date_range"] == {"min": "2024-01-15", "max": "2024-02-20"}
+        assert body["monthly"] == [
+            {"month": "2024-01", "count": 1},
+            {"month": "2024-02", "count": 1},
+        ]
+        assert body["spec_coverage"] == 100.0
+        assert "vocabulary" not in body
+
+    def test_corpus_stats_with_index_file(self, tmp_path):
+        (tmp_path / "inverted_index.json").write_text(
+            json.dumps(
+                {
+                    "k1": 1.5,
+                    "b": 0.75,
+                    "n_docs": 2,
+                    "avgdl": 10.0,
+                    "doc_lengths": {"doc1": 12, "doc2": 8},
+                    "inverted_index": {
+                        "kamera": {"doc1": 3, "doc2": 1},
+                        "layar": {"doc2": 2},
+                    },
+                }
+            )
+        )
+        client = TestClient(
+            create_app(db_conn=_seed_documents(), processed_dir=str(tmp_path))
+        )
+        response = client.get("/api/corpus/stats")
+        assert response.status_code == 200
+        body = response.json()
+        assert body["vocabulary"]["terms"] == 2
+        assert body["vocabulary"]["postings"] == 3
+        assert body["vocabulary"]["avg_doc_length_tokens"] == 10.0
+        top = body["vocabulary"]["top_terms"][0]
+        assert top == {"term": "kamera", "df": 2, "tf": 4}
+        assert body["bm25"] == {"k1": 1.5, "b": 0.75, "n_docs": 2, "avgdl": 10.0}
+
+    def test_analyze_returns_pipeline_stages(self):
+        client = TestClient(build_app())
+        response = client.get("/api/analyze", params={"q": "Kamera HP terbaik!"})
+        assert response.status_code == 200
+        body = response.json()
+        assert body["raw"] == "Kamera HP terbaik!"
+        stages = body["stages"]
+        assert stages["cleaned"] == "kamera hp terbaik"
+        assert stages["tokens"] == ["kamera", "hp", "terbaik"]
+        assert stages["without_stopwords"] == ["kamera", "hp", "terbaik"]
+        assert stages["stemmed"] == ["kamera", "hp", "baik"]
