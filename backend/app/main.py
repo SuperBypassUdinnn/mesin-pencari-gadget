@@ -161,6 +161,14 @@ def create_app(
     def health_alias() -> Dict[str, Any]:
         return health()
 
+    # OpenAI-compatible client probe compatibility: tooling on this machine
+    # probes GET /v1/models against any service bound to port 8000 and logs
+    # the 404 as recurring noise. Answer with an empty model list and keep
+    # the route out of the OpenAPI schema.
+    @app.get("/v1/models", include_in_schema=False)
+    def openai_models_probe() -> Dict[str, Any]:
+        return {"object": "list", "data": []}
+
     @app.get("/api/search")
     def search(
         q: str = Query(default=""),
@@ -199,12 +207,28 @@ def create_app(
         if algo in ("sbert", "both"):
             if sbert_eng is not None:
                 start = time.perf_counter()
-                ranked = sbert_eng.search(query, top_k=top_k)
-                latency_ms = (time.perf_counter() - start) * 1000.0
-                response["sbert"] = {
-                    "results": _build_result_items(app.state.docs, ranked, top_k),
-                    "latency_ms": round(latency_ms, 4),
-                }
+                try:
+                    ranked = sbert_eng.search(query, top_k=top_k)
+                except Exception as exc:
+                    # Surface engine failures as a CORS-visible error instead of
+                    # letting them reach ServerErrorMiddleware, which sits
+                    # outside CORSMiddleware and strips the CORS headers (the
+                    # browser then reports a misleading "Network Error").
+                    detail = (
+                        "S-BERT engine unavailable: "
+                        f"{exc}. Install backend requirements in the active "
+                        "environment (pip install -r backend/requirements.txt) "
+                        "or rebuild the index."
+                    )
+                    if algo == "sbert":
+                        raise HTTPException(status_code=503, detail=detail) from exc
+                    response["sbert"] = {**_empty_result(), "error": detail}
+                else:
+                    latency_ms = (time.perf_counter() - start) * 1000.0
+                    response["sbert"] = {
+                        "results": _build_result_items(app.state.docs, ranked, top_k),
+                        "latency_ms": round(latency_ms, 4),
+                    }
             else:
                 response["sbert"] = _empty_result()
 

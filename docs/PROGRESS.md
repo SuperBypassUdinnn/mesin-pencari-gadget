@@ -125,6 +125,7 @@ Diagram alur berikut menjelaskan mana tugas yang **BISA DIKERJAKAN LANGSUNG (PAR
 - [x] Implementasi kalkulator metrik evaluasi IR: P@K, R@K, F1@K, MAP, dan latensi (`backend/app/engine/evaluator.py`)
 - [x] Implementasi REST API FastAPI dengan CORS dan endpoint lengkap (`backend/app/main.py`)
 - [x] Tambah alias root `/health` untuk health check tooling, payload identik dengan `/api/health` (diverifikasi 23 Nov 2026)
+- [x] Tangani kegagalan engine S-BERT sebagai 503 JSON ber-header CORS (algo `both` degradasi ke BM25) dan rute kompatibilitas `/v1/models` (Issue #32, 30 Nov 2026)
 - [x] Implementasi script offline indexer (`backend/app/engine/indexer.py`)
 - [x] Perbaiki kegagalan muat S-BERT pada path Windows lebih dari 260 karakter dengan snapshot lokal datar dan script `scripts/download_sbert_model.py` (Issue #27)
 *Tugas Integrasi:*

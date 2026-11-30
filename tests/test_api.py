@@ -25,6 +25,16 @@ class MockSBERT:
         return self.results.get(query, [])[:top_k]
 
 
+class ExplodingSBERT:
+    """S-BERT stand-in that fails like a missing sentence-transformers install."""
+
+    def search(self, query, top_k=10):
+        raise RuntimeError(
+            "sentence-transformers is not installed. "
+            "Install backend requirements (pip install -r backend/requirements.txt)."
+        )
+
+
 def build_app():
     conn = init_db(":memory:")
     docs = [
@@ -78,6 +88,69 @@ class TestHealth:
         alias = client.get("/health")
         assert alias.status_code == 200
         assert alias.json() == canonical.json()
+
+
+class TestEngineFailureHandling:
+    def _build_app_with_failing_sbert(self):
+        conn = init_db(":memory:")
+        for doc in [
+            {
+                "id": "doc1",
+                "title": "Review Xiaomi 13T",
+                "source": "Gadgetren",
+                "url": "https://gadgetren.com/xiaomi-13t",
+                "category": "smartphone",
+                "date": "2024-01-15",
+                "specs": {"chipset": "Dimensity 8200 Ultra"},
+                "content": "Xiaomi 13T adalah smartphone dengan kamera Leica.",
+            },
+            {
+                "id": "doc2",
+                "title": "Samsung Galaxy S24 Review",
+                "source": "Gadgetren",
+                "url": "https://gadgetren.com/samsung-s24",
+                "category": "smartphone",
+                "date": "2024-02-20",
+                "specs": {"chipset": "Snapdragon 8 Gen 2"},
+                "content": "Samsung Galaxy S24 dilengkapi layar AMOLED.",
+            },
+        ]:
+            insert_document(conn, doc)
+        return create_app(
+            db_conn=conn,
+            bm25_engine=MockBM25({"xiaomi 13t": [("doc1", 0.8), ("doc2", 0.2)]}),
+            sbert_engine=ExplodingSBERT(),
+        )
+
+    def test_sbert_only_failure_returns_503_with_cors_headers(self):
+        client = TestClient(self._build_app_with_failing_sbert())
+        response = client.get(
+            "/api/search",
+            params={"q": "xiaomi 13t", "algo": "sbert"},
+            headers={"Origin": "http://localhost:5173"},
+        )
+        assert response.status_code == 503
+        assert "access-control-allow-origin" in response.headers
+        assert "S-BERT engine unavailable" in response.json()["detail"]
+
+    def test_algo_both_degrades_to_bm25_with_sbert_error_field(self):
+        client = TestClient(self._build_app_with_failing_sbert())
+        response = client.get(
+            "/api/search", params={"q": "xiaomi 13t", "algo": "both"}
+        )
+        assert response.status_code == 200
+        body = response.json()
+        assert [item["id"] for item in body["bm25"]["results"]] == ["doc1", "doc2"]
+        assert "error" in body["sbert"]
+        assert body["sbert"]["results"] == []
+
+
+class TestProberCompatibility:
+    def test_openai_models_probe_returns_empty_model_list(self):
+        client = TestClient(build_app())
+        response = client.get("/v1/models")
+        assert response.status_code == 200
+        assert response.json() == {"object": "list", "data": []}
 
 
 class TestSearch:
