@@ -18,10 +18,7 @@ window.matchMedia = (query) => ({
   },
 });
 
-// happy-dom implements WAAPI, and framer-motion's canceled animations reject
-// with AbortError unhandled rejections on unmount. Replace element.animate
-// with a finished no-op so animated components mount and unmount silently.
-Element.prototype.animate = function stubAnimate() {
+function stubAnimate() {
   return {
     finished: Promise.resolve(),
     cancel() {},
@@ -40,4 +37,30 @@ Element.prototype.animate = function stubAnimate() {
     onfinish: null,
     oncancel: null,
   };
-};
+}
+
+// happy-dom implements WAAPI, and framer-motion's canceled animations reject
+// with AbortError unhandled rejections on unmount. Replace element.animate
+// with a finished no-op so animated components mount and unmount silently.
+// defineProperty so the patch survives a non-writable built-in descriptor.
+if (typeof Element !== "undefined" && Element.prototype) {
+  Object.defineProperty(Element.prototype, "animate", {
+    value: stubAnimate,
+    writable: true,
+    configurable: true,
+  });
+}
+
+// Belt and suspenders: framer-motion's transform engine bypasses
+// element.animate() entirely (motion-dom constructs `new Animation(new
+// KeyframeEffect(...))` directly as a WebKit workaround), so a real
+// happy-dom Animation can still exist. Make cancel() a pure no-op so its
+// finished promise never rejects with an AbortError. playState is
+// getter-only in happy-dom, so it must not be assigned here.
+if (typeof window.Animation !== "undefined" && window.Animation.prototype) {
+  Object.defineProperty(window.Animation.prototype, "cancel", {
+    value: function cancel() {},
+    writable: true,
+    configurable: true,
+  });
+}
