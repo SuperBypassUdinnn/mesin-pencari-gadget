@@ -21,14 +21,17 @@ export default function App() {
         <Navbar view={view} onChangeView={setView} />
 
         <main className="relative mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
-          <div key={view} className="animate-fade-up">
-            {view === "evaluasi" ? (
-              <EvaluationDashboard />
-            ) : view === "analisis" ? (
-              <AnalysisPage />
-            ) : (
-              <SearchPage />
-            )}
+          {/* All pages stay mounted so search results and the pipeline lab
+              keep their state across view switches; the fade-up class is
+              re-applied on activation, which replays the entrance. */}
+          <div className={view === "pencarian" ? "animate-fade-up" : "hidden"}>
+            <SearchPage />
+          </div>
+          <div className={view === "evaluasi" ? "animate-fade-up" : "hidden"}>
+            <EvaluationDashboard />
+          </div>
+          <div className={view === "analisis" ? "animate-fade-up" : "hidden"}>
+            <AnalysisPage />
           </div>
         </main>
 

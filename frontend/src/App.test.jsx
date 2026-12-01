@@ -86,9 +86,12 @@ describe("App Component", () => {
     expect(screen.getByText("Perbandingan Metrik Evaluasi")).toBeDefined();
     expect(screen.getByText("MAP BM25")).toBeDefined();
     expect(screen.getByText("Xiaomi kamera Leica")).toBeDefined();
+    // With all pages mounted at once this query text also exists in the
+    // search quick suggestions, so assert presence rather than uniqueness.
     expect(
-      screen.getByText("HP baterai tahan lama seharian tanpa sering cas")
-    ).toBeDefined();
+      screen.getAllByText("HP baterai tahan lama seharian tanpa sering cas")
+        .length
+    ).toBeGreaterThan(0);
     expect(screen.getAllByText("Eksak").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Semantik").length).toBeGreaterThan(0);
   });
@@ -99,7 +102,9 @@ describe("App Component", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Analisis" })[0]);
 
     expect(await screen.findByText("Analisis Korpus & Metodologi")).toBeDefined();
-    expect(screen.getByText("Dokumen terindeks")).toBeDefined();
+    expect(
+      screen.getAllByText("Dokumen terindeks").length
+    ).toBeGreaterThan(0);
     expect(screen.getByText("Laboratorium pipeline preprocessing")).toBeDefined();
     expect(screen.getByText("Timeline publikasi korpus")).toBeDefined();
   });

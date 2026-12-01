@@ -238,13 +238,17 @@ function TopTerms({ topTerms }) {
     value: term[dataKey],
   }));
 
-  // Quantity-encoding gradient: the longer the bar (value closer to the
-  // current maximum), the darker the violet shade.
-  const maxValue = Math.max(1, ...data.map((entry) => entry.value));
+  // Quantity-encoding gradient: normalize across the actual value range so
+  // the longest bar is the darkest violet and the shortest is the lightest,
+  // instead of clustering every bar in the top slice of the ramp.
+  const values = data.map((entry) => entry.value);
+  const maxValue = Math.max(...values, 0);
+  const minValue = Math.min(...values, maxValue);
+  const span = maxValue - minValue;
   const lightShade = [196, 181, 253];
   const darkShade = [76, 29, 149];
   const shadeFor = (value) => {
-    const ratio = Math.min(1, Math.max(0, value / maxValue));
+    const ratio = span > 0 ? (value - minValue) / span : 1;
     const channel = (from, to) =>
       Math.round(from + (to - from) * ratio);
     return `rgb(${channel(lightShade[0], darkShade[0])}, ${channel(
