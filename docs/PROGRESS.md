@@ -128,6 +128,7 @@ Diagram alur berikut menjelaskan mana tugas yang **BISA DIKERJAKAN LANGSUNG (PAR
 - [x] Tangani kegagalan engine S-BERT sebagai 503 JSON ber-header CORS (algo `both` degradasi ke BM25) dan rute kompatibilitas `/v1/models` (Issue #32, 30 Nov 2026)
 - [x] Tambah API analitik: `/api/corpus/stats` (distribusi portal/kategori, timeline, coverage, kosakata, parameter BM25), `/api/analyze` (tahap pipeline preprocessing), dan perluasan `/api/evaluation` dengan queries + ground truth (Issue #34, 30 Nov 2026)
 - [x] Overhaul frontend: halaman Analisis korpus, strip analisis kesepakatan mesin, Eksak vs Semantik + radar + delta chart + query explorer di Evaluasi, animasi framer-motion, dan dekluttering elemen redundan (Issue #36, 30 Nov 2026)
+- [x] Tindak lanjut anotasi visual: animasi keluar-masuk hasil pencarian, keterbacaan tooltip chart, gradien kuantitas top term, stagger pipeline lab, dan tooltip delta bernilai berwarna (Issue #39, 1 Des 2026)
 - [x] Implementasi script offline indexer (`backend/app/engine/indexer.py`)
 - [x] Perbaiki kegagalan muat S-BERT pada path Windows lebih dari 260 karakter dengan snapshot lokal datar dan script `scripts/download_sbert_model.py` (Issue #27)
 *Tugas Integrasi:*

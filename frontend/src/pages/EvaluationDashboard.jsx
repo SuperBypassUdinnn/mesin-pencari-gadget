@@ -66,6 +66,14 @@ const tooltipStyle = {
   color: "#e2e8f0",
 };
 
+// Recharts renders tooltip item text with a default grey that disappears on
+// the dark content box, so the item and label colors must be explicit.
+const tooltipProps = {
+  contentStyle: tooltipStyle,
+  itemStyle: { color: "#e2e8f0" },
+  labelStyle: { color: "#94a3b8", fontWeight: 600 },
+};
+
 function StatCard({ label, value, caption, icon: Icon, tone, badge }) {
   return (
     <div className="panel panel-hover relative overflow-hidden p-5">
@@ -157,13 +165,39 @@ function TypeComparisonChart({ title, bucket, animate }) {
             <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.07)" vertical={false} />
             <XAxis dataKey="metric" tick={{ fill: "#94a3b8", fontSize: 11 }} axisLine={false} tickLine={false} />
             <YAxis domain={[0, 1]} tick={{ fill: "#94a3b8", fontSize: 11 }} axisLine={false} tickLine={false} />
-            <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "rgba(255,255,255,0.04)" }} />
+            <Tooltip {...tooltipProps} cursor={{ fill: "rgba(255,255,255,0.04)" }} />
             <Legend wrapperStyle={{ fontSize: 11 }} />
             <Bar dataKey="bm25" name="BM25" fill={CHART_TONE.bm25} radius={[4, 4, 0, 0]} maxBarSize={26} isAnimationActive={animate} animationDuration={450} />
             <Bar dataKey="sbert" name="S-BERT" fill={CHART_TONE.sbert} radius={[4, 4, 0, 0]} maxBarSize={26} isAnimationActive={animate} animationDuration={450} />
           </BarChart>
         </ResponsiveContainer>
       </div>
+    </div>
+  );
+}
+
+function DeltaTooltip({ active, payload }) {
+  if (!active || !payload || payload.length === 0) return null;
+  const item = payload[0].payload;
+  const positive = item.delta >= 0;
+  return (
+    <div style={{ ...tooltipStyle, padding: "10px 12px", maxWidth: "280px" }}>
+      <p style={{ margin: 0, color: "#94a3b8", fontSize: 11, fontWeight: 600 }}>
+        {item.queryId} &middot; {item.label}
+      </p>
+      <p
+        style={{
+          margin: "4px 0 0",
+          fontFamily: "JetBrains Mono, monospace",
+          fontWeight: 700,
+          fontSize: 13,
+          color: positive ? CHART_TONE.gain : CHART_TONE.loss,
+        }}
+      >
+        {positive ? "+" : ""}
+        {item.delta.toFixed(3)}{" "}
+        {positive ? "(BM25 lebih baik)" : "(S-BERT lebih baik)"}
+      </p>
     </div>
   );
 }
@@ -195,13 +229,8 @@ function DeltaChart({ deltas, animate }) {
                 tickLine={false}
               />
               <Tooltip
-                contentStyle={tooltipStyle}
+                content={<DeltaTooltip />}
                 cursor={{ fill: "rgba(255,255,255,0.04)" }}
-                formatter={(value) => value.toFixed(3)}
-                labelFormatter={(value) => {
-                  const item = deltas.find((d) => d.queryId === value);
-                  return item ? `${value}: ${item.label}` : value;
-                }}
               />
               <ReferenceLine x={0} stroke="rgba(255,255,255,0.25)" />
               <Bar dataKey="delta" maxBarSize={14} isAnimationActive={animate} animationDuration={450}>
@@ -245,7 +274,7 @@ function RadarComparison({ bm25, sbert, animate }) {
             <Radar name="BM25" dataKey="bm25" stroke={CHART_TONE.bm25} fill={CHART_TONE.bm25} fillOpacity={0.25} isAnimationActive={animate} animationDuration={450} />
             <Radar name="S-BERT" dataKey="sbert" stroke={CHART_TONE.sbert} fill={CHART_TONE.sbert} fillOpacity={0.25} isAnimationActive={animate} animationDuration={450} />
             <Legend wrapperStyle={{ fontSize: 11 }} />
-            <Tooltip contentStyle={tooltipStyle} />
+            <Tooltip {...tooltipProps} />
           </RadarChart>
         </ResponsiveContainer>
       </div>

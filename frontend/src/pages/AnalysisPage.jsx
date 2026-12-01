@@ -82,6 +82,14 @@ const tooltipStyle = {
   color: "#e2e8f0",
 };
 
+// Recharts renders tooltip item text with a default grey that disappears on
+// the dark content box, so the item and label colors must be explicit.
+const tooltipProps = {
+  contentStyle: tooltipStyle,
+  itemStyle: { color: "#e2e8f0" },
+  labelStyle: { color: "#94a3b8", fontWeight: 600 },
+};
+
 function KpiCard({ label, value, caption, icon: Icon, tone }) {
   return (
     <div className="panel panel-hover relative overflow-hidden p-5">
@@ -127,7 +135,7 @@ function SourceDistribution({ sources }) {
               axisLine={false}
               tickLine={false}
             />
-            <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "rgba(255,255,255,0.04)" }} />
+            <Tooltip {...tooltipProps} cursor={{ fill: "rgba(255,255,255,0.04)" }} />
             <Bar dataKey="dokumen" fill="#38bdf8" radius={[0, 6, 6, 0]} maxBarSize={22} />
           </BarChart>
         </ResponsiveContainer>
@@ -166,7 +174,7 @@ function CategoryDonut({ categories }) {
               ))}
             </Pie>
             <Legend wrapperStyle={{ fontSize: 11 }} />
-            <Tooltip contentStyle={tooltipStyle} />
+            <Tooltip {...tooltipProps} />
           </PieChart>
         </ResponsiveContainer>
       </div>
@@ -205,7 +213,7 @@ function MonthlyTimeline({ monthly }) {
                 tickLine={false}
               />
               <YAxis tick={{ fill: "#94a3b8", fontSize: 11 }} axisLine={false} tickLine={false} />
-              <Tooltip contentStyle={tooltipStyle} cursor={{ stroke: "rgba(255,255,255,0.2)" }} />
+              <Tooltip {...tooltipProps} cursor={{ stroke: "rgba(255,255,255,0.2)" }} />
               <Area
                 type="monotone"
                 dataKey="count"
@@ -229,6 +237,21 @@ function TopTerms({ topTerms }) {
     term: term.term,
     value: term[dataKey],
   }));
+
+  // Quantity-encoding gradient: the longer the bar (value closer to the
+  // current maximum), the darker the violet shade.
+  const maxValue = Math.max(1, ...data.map((entry) => entry.value));
+  const lightShade = [196, 181, 253];
+  const darkShade = [76, 29, 149];
+  const shadeFor = (value) => {
+    const ratio = Math.min(1, Math.max(0, value / maxValue));
+    const channel = (from, to) =>
+      Math.round(from + (to - from) * ratio);
+    return `rgb(${channel(lightShade[0], darkShade[0])}, ${channel(
+      lightShade[1],
+      darkShade[1]
+    )}, ${channel(lightShade[2], darkShade[2])})`;
+  };
 
   return (
     <div className="panel overflow-hidden">
@@ -281,8 +304,12 @@ function TopTerms({ topTerms }) {
                 axisLine={false}
                 tickLine={false}
               />
-              <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "rgba(255,255,255,0.04)" }} />
-              <Bar dataKey="value" fill="#a78bfa" radius={[0, 5, 5, 0]} maxBarSize={14} />
+              <Tooltip {...tooltipProps} cursor={{ fill: "rgba(255,255,255,0.04)" }} />
+              <Bar dataKey="value" radius={[0, 5, 5, 0]} maxBarSize={14}>
+                {data.map((entry) => (
+                  <Cell key={entry.term} fill={shadeFor(entry.value)} />
+                ))}
+              </Bar>
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -296,6 +323,9 @@ function PipelineLab() {
   const [pipeline, setPipeline] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  // Increments per successful analysis so the stage cards remount and the
+  // staggered entrance replays, making the pipeline progress visible.
+  const [runId, setRunId] = useState(0);
 
   const analyze = useCallback(async (value) => {
     if (!value.trim()) return;
@@ -304,6 +334,7 @@ function PipelineLab() {
     try {
       const data = await api.getAnalysis(value.trim());
       setPipeline(data);
+      setRunId((current) => current + 1);
     } catch (err) {
       setError("Gagal menganalisis kueri. Pastikan backend berjalan.");
       console.error(err);
@@ -375,10 +406,10 @@ function PipelineLab() {
             const Icon = stage.icon;
             return (
               <motion.li
-                key={stage.key}
-                initial={{ opacity: 0, y: 10 }}
+                key={`${runId}-${stage.key}`}
+                initial={{ opacity: 0, y: 14 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.3, delay: index * 0.06 }}
+                transition={{ duration: 0.35, delay: index * 0.12 }}
                 className="panel-soft relative p-4"
               >
                 <div className="flex items-center justify-between">
