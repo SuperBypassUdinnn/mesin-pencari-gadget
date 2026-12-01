@@ -179,7 +179,18 @@ function TypeComparisonChart({ title, bucket, animate }) {
 function DeltaTooltip({ active, payload }) {
   if (!active || !payload || payload.length === 0) return null;
   const item = payload[0].payload;
-  const positive = item.delta >= 0;
+  const positive = item.delta > 1e-9;
+  const negative = item.delta < -1e-9;
+  const valueColor = positive
+    ? CHART_TONE.gain
+    : negative
+      ? CHART_TONE.loss
+      : "#94a3b8";
+  const verdict = positive
+    ? "(BM25 lebih baik)"
+    : negative
+      ? "(S-BERT lebih baik)"
+      : "(seimbang)";
   return (
     <div style={{ ...tooltipStyle, padding: "10px 12px", maxWidth: "280px" }}>
       <p style={{ margin: 0, color: "#94a3b8", fontSize: 11, fontWeight: 600 }}>
@@ -191,12 +202,11 @@ function DeltaTooltip({ active, payload }) {
           fontFamily: "JetBrains Mono, monospace",
           fontWeight: 700,
           fontSize: 13,
-          color: positive ? CHART_TONE.gain : CHART_TONE.loss,
+          color: valueColor,
         }}
       >
         {positive ? "+" : ""}
-        {item.delta.toFixed(3)}{" "}
-        {positive ? "(BM25 lebih baik)" : "(S-BERT lebih baik)"}
+        {item.delta.toFixed(3)} {verdict}
       </p>
     </div>
   );
@@ -211,7 +221,7 @@ function DeltaChart({ deltas, animate }) {
         </h2>
         <p className="mt-0.5 text-xs text-slate-500">
           P@5 BM25 dikurangi P@5 S-BERT. Hijau berarti BM25 lebih baik, ungu
-          berarti S-BERT lebih baik.
+          berarti S-BERT lebih baik, dan nilai 0 berarti seimbang.
         </p>
       </div>
       <div className="px-2 py-3 sm:px-4">
