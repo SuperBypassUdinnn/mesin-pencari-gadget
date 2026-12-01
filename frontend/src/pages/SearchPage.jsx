@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { Cpu, Database, GitCompareArrows, Sparkles, Zap } from "lucide-react";
 import { api } from "../services/api.js";
 import {
@@ -301,69 +301,86 @@ export default function SearchPage() {
         </div>
       )}
 
-      {searchedQuery ? (
-        <section className="space-y-4" aria-busy={loading}>
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div className="min-w-0">
-              <p className="eyebrow">Hasil pencarian</p>
-              <h2 className="mt-1 break-words font-display text-xl font-bold text-white sm:text-2xl">
-                &ldquo;{searchedQuery}&rdquo;
-              </h2>
+      <AnimatePresence mode="wait">
+        {searchedQuery ? (
+          <motion.section
+            key={`results-${searchedQuery}`}
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ duration: 0.25 }}
+            className="space-y-4"
+            aria-busy={loading}
+          >
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div className="min-w-0">
+                <p className="eyebrow">Hasil pencarian</p>
+                <h2 className="mt-1 break-words font-display text-xl font-bold text-white sm:text-2xl">
+                  &ldquo;{searchedQuery}&rdquo;
+                </h2>
+              </div>
+              <span className="chip">
+                <Database size={12} strokeWidth={1.8} aria-hidden="true" />
+                {results.bm25.length + results.sbert.length} baris hasil
+              </span>
             </div>
-            <span className="chip">
-              <Database size={12} strokeWidth={1.8} aria-hidden="true" />
-              {results.bm25.length + results.sbert.length} baris hasil
-            </span>
-          </div>
 
-          {hasResults && !loading && (
-            <AnalysisStrip
-              query={searchedQuery}
+            {hasResults && !loading && (
+              <AnalysisStrip
+                query={searchedQuery}
+                bm25Results={results.bm25}
+                sbertResults={results.sbert}
+              />
+            )}
+
+            <SplitView
               bm25Results={results.bm25}
               sbertResults={results.sbert}
+              bm25Latency={latency.bm25}
+              sbertLatency={latency.sbert}
+              query={searchedQuery}
+              onResultClick={handleResultClick}
+              loading={loading}
             />
-          )}
-
-          <SplitView
-            bm25Results={results.bm25}
-            sbertResults={results.sbert}
-            bm25Latency={latency.bm25}
-            sbertLatency={latency.sbert}
-            query={searchedQuery}
-            onResultClick={handleResultClick}
-            loading={loading}
-          />
-        </section>
-      ) : (
-        <section className="grid gap-4 md:grid-cols-3">
-          {ENGINE_CARDS.map((card) => {
-            const Icon = card.icon;
-            return (
-              <article
-                key={card.title}
-                className={`panel panel-hover relative overflow-hidden bg-gradient-to-br ${card.tone} p-5`}
-              >
-                <div className="mb-4 flex items-center justify-between">
-                  <span
-                    className={`icon-tile h-10 w-10 ring-1 ring-inset ${card.ring} ${card.iconTone}`}
-                  >
-                    <Icon size={18} strokeWidth={1.8} aria-hidden="true" />
-                  </span>
-                  <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">
-                    {card.tag}
-                  </span>
-                </div>
-                <h3 className="font-display text-base font-bold text-white">
-                  {card.title}
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed text-slate-400">
-                  {card.description}
-                </p>
-              </article>
-            );
-          })}
-        </section>
-      )}
+          </motion.section>
+        ) : (
+          <motion.section
+            key="empty"
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ duration: 0.25 }}
+            className="grid gap-4 md:grid-cols-3"
+          >
+            {ENGINE_CARDS.map((card) => {
+              const Icon = card.icon;
+              return (
+                <article
+                  key={card.title}
+                  className={`panel panel-hover relative overflow-hidden bg-gradient-to-br ${card.tone} p-5`}
+                >
+                  <div className="mb-4 flex items-center justify-between">
+                    <span
+                      className={`icon-tile h-10 w-10 ring-1 ring-inset ${card.ring} ${card.iconTone}`}
+                    >
+                      <Icon size={18} strokeWidth={1.8} aria-hidden="true" />
+                    </span>
+                    <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">
+                      {card.tag}
+                    </span>
+                  </div>
+                  <h3 className="font-display text-base font-bold text-white">
+                    {card.title}
+                  </h3>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-400">
+                    {card.description}
+                  </p>
+                </article>
+              );
+            })}
+          </motion.section>
+        )}
+      </AnimatePresence>
 
       <SpecsModal document={selectedDoc} onClose={() => setSelectedDoc(null)} />
     </div>
