@@ -87,8 +87,30 @@ Berdasarkan hasil pengujian pada 900 dokumen ulasan riil, terdapat tiga temuan u
 1. Keunggulan Okapi BM25 pada dokumen panjang dan spesifikasi teknis (`q02`, `q03`, `q04`, `q08`, `q10`, `q14`):
    Okapi BM25 mencapai MAP keseluruhan 0,4647 berbanding 0,2993 milik Sentence-BERT, serta menonjol pada kueri teknis seperti `q02` ("ASUS Zenbook Intel OLED", AP 0,9861 berbanding 0,4688) dan `q08` ("smartphone MediaTek Dimensity 5G", AP 0,5570 berbanding 0,0300). Penyebab utamanya adalah arsitektur transformer `paraphrase-multilingual-MiniLM-L12-v2` membatasi panjang masukan maksimal pada **128 token**. Padahal, rata-rata panjang ulasan gadget mencapai 617,43 kata dan ringkasan spesifikasi terekstrak berada di bagian akhir teks. Akibat pemotongan (truncation) setelah 128 token awal, rincian chipset, kapasitas charging, maupun pengujian kamera malam di tengah artikel tidak tercakup ke dalam embedding dokumen, sedangkan Inverted Index BM25 mengindeks seluruh token dokumen secara utuh.
 2. Keunggulan Sentence-BERT dalam mengatasi polisemi dan ambiguitas leksikal (`q11`, `q13`, `q01`, `q07`):
-   Pada `q11` ("HP baterai tahan lama seharian tanpa sering cas"), Okapi BM25 mengalami kegagalan akurasi (`P@5 = 0,2000`, `AP = 0,0333`) karena token `"hp"` berbenturan secara leksikal dengan ulasan laptop merek **HP** (Hewlett-Packard, seperti HP OmniBook dan HP EliteBook). Sebaliknya, Sentence-BERT memahami konteks kalimat Bahasa Indonesia bahwa "HP" yang dipasangkan dengan "baterai tahan lama seharian" merujuk pada smartphone berkapasitas baterai jumbo (`P@5 = 0,8000`, `P@10 = 0,9000`, `AP = 0,5047` — **15 kali lebih tinggi** daripada BM25). Keunggulan serupa terlihat pada `q13` ("smartphone gaming kencang harga terjangkau", AP 0,1818 vs 0,1061), `q01` (0,8468 vs 0,8261), dan `q07` (0,6923 vs 0,6846).
+   Pada `q11` ("HP baterai tahan lama seharian tanpa sering cas"), Okapi BM25 mengalami kegagalan akurasi (`P@5 = 0,2000`, `AP = 0,0333`) karena token `"hp"` berbenturan secara leksikal dengan ulasan laptop merek **HP** (Hewlett-Packard, seperti HP OmniBook dan HP EliteBook). Sebaliknya, Sentence-BERT memahami konteks kalimat Bahasa Indonesia bahwa "HP" yang dipasangkan dengan "baterai tahan lama seharian" merujuk pada smartphone berkapasitas baterai jumbo (`P@5 = 0,8000`, `P@10 = 0,9000`, `AP = 0,5047`, yaitu **15 kali lebih tinggi** daripada BM25). Keunggulan serupa terlihat pada `q13` ("smartphone gaming kencang harga terjangkau", AP 0,1818 vs 0,1061), `q01` (0,8468 vs 0,8261), dan `q07` (0,6923 vs 0,6846).
 3. Kasus kegagalan token berfrekuensi tinggi (`q05`):
    Kedua algoritma memperoleh skor rendah pada `q05` ("smartphone chipset Snapdragon 8", AP 0,0500 untuk BM25 dan 0,0356 untuk S-BERT) karena angka `"8"` sangat umum muncul pada ribuan konteks lain (RAM 8GB, seri model 8, dll.), sementara banyak artikel yang menyebut varian Snapdragon seri 6 dan 7 ikut tertarik ke peringkat teratas.
 
 Secara keseluruhan, Okapi BM25 unggul dalam kecepatan eksekusi (`1,28 ms` steady-state) dan presisi kecocokan kata kunci di dokumen ulasan panjang, sementara Sentence-BERT unggul dalam menangkap semantik dan menghindari jebakan polisemi istilah. Menyajikan hasil kedua mesin secara berdampingan memberikan nilai tambah nyata bagi pengguna.
+
+## 4.6 Antarmuka Mesin Pencari dan Visualisasi Hasil
+
+Antarmuka mesin pencari dibangun dengan React 18, Vite, Tailwind CSS, dan Recharts, tersusun atas tiga halaman utama: Pencarian, Evaluasi, dan Analisis. Seluruh halaman memakai tema gelap konsisten dengan tipografi Plus Jakarta Sans dan JetBrains Mono untuk angka, serta dirancang responsif dari 390 hingga 1536 piksel. Halaman Pencarian (Gambar 4.6) menampilkan ringkasan korpus, kolom pencarian tunggal, dan saran kueri cepat.
+
+![Halaman Pencarian Vertikal dengan Ringkasan Korpus dan Saran Kueri](../screenshots/ui/ui_halaman_pencarian.png)
+
+Setelah kueri dikirim, hasil kedua mesin disajikan berdampingan dalam tampilan split view (Gambar 4.7). Setiap kartu hasil memuat peringkat, badge portal sumber, cuplikan dengan penanda istilah kueri, atribut spesifikasi kunci, skor (skor mentah BM25 atau cosine similarity Sentence-BERT) dengan bar proporsional, serta latensi per mesin. Di atas kolom, panel Analisis kesepakatan mesin merangkum jumlah dokumen yang sama pada Top-10 kedua mesin, korelasi peringkat Kendall tau dengan tafsiran berbahasa alami, histogram distribusi skor, dan ringkasan pipeline kueri (tokenisasi, penghapusan stopword, stemming Sastrawi) yang diambil langsung dari endpoint analisis backend.
+
+![Split View Hasil Pencarian Okapi BM25 vs Sentence-BERT dengan Panel Analisis Kesepakatan](../screenshots/ui/ui_split_view_kolom.png)
+
+Tombol Lihat Spesifikasi pada setiap kartu membuka modal detail dokumen (Gambar 4.8) yang memuat spesifikasi teknis terstruktur hasil ekstraksi crawler, jumlah kata ulasan lengkap yang dapat dibentangkan, serta tautan sumber asli.
+
+![Modal Detail Dokumen dengan Spesifikasi Teknis Terstruktur](../screenshots/ui/ui_modal_spesifikasi.png)
+
+Halaman Evaluasi (Gambar 4.9) menyajikan kartu KPI MAP dan latensi kedua mesin, tabel metrik lengkap P@K hingga MAP, perbandingan agregat kueri eksak versus semantik, profil radar tujuh metrik, diagram batang divergen selisih P@5 per kueri dengan tooltip berwarna sesuai pemenang, serta tabel inspeksi per kueri yang dapat dibentangkan untuk memuat Top-5 hasil kedua mesin disertai penanda dokumen relevan dari ground truth.
+
+![Dashboard Evaluasi Interaktif Berbasis Recharts](../screenshots/ui/ui_dashboard_evaluasi.png)
+
+Halaman Analisis (Gambar 4.10) melengkapi transparansi sistem dengan statistik korpus (distribusi portal, komposisi kategori, timeline publikasi 2016 sampai 2026), 20 term teratas inverted index dengan mode document frequency atau total frequency, coverage spesifikasi 77,22 persen, parameter ranking BM25 yang terbuka, dan laboratorium pipeline preprocessing yang menampilkan kelima tahap transformasi kueri secara langsung.
+
+![Halaman Analisis Korpus dan Laboratorium Pipeline Preprocessing](../screenshots/ui/ui_analisis_korpus.png)

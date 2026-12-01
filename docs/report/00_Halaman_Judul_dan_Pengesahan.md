@@ -69,7 +69,7 @@ Banda Aceh, November 2026
 Menyetujui,
 Dosen Pengampu Mata Kuliah Penelusuran Informasi
 
-( Fathia Sabrina, S.T., M.Inf.Tech )
+(Fathia Sabrina, S.T., M.Inf.Tech)
 NIP. 199107232024062001
 
 ---
@@ -159,3 +159,8 @@ Tim Penyusun (Kelompok 4)
 - Gambar 4.3 Perbandingan Average Precision Per Kueri (Eksak vs Semantik)
 - Gambar 4.4 Perbandingan Metrik Evaluasi Kuantitatif Okapi BM25 vs Sentence-BERT
 - Gambar 4.5 Perbandingan Latensi Steady-State Per Kueri (Okapi BM25 vs Sentence-BERT)
+- Gambar 4.6 Halaman Pencarian Vertikal dengan Ringkasan Korpus dan Saran Kueri
+- Gambar 4.7 Split View Hasil Pencarian Okapi BM25 vs Sentence-BERT dengan Panel Analisis Kesepakatan
+- Gambar 4.8 Modal Detail Dokumen dengan Spesifikasi Teknis Terstruktur
+- Gambar 4.9 Dashboard Evaluasi Interaktif Berbasis Recharts
+- Gambar 4.10 Halaman Analisis Korpus dan Laboratorium Pipeline Preprocessing

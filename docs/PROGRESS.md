@@ -155,5 +155,5 @@ Diagram alur berikut menjelaskan mana tugas yang **BISA DIKERJAKAN LANGSUNG (PAR
 - [x] Jalankan indexing & evaluasi korpus penuh (`make index` & `make eval`) dengan 15 kueri uji ground truth
 - [x] Masukkan tangkapan layar (screenshot) bukti crawling dan grafik analitik ke `docs/screenshots/crawling/` dan `evaluation_results/charts/`
 - [x] Masukkan grafik evaluasi dari `evaluation_results/charts/` ke Bab IV Laporan
-- [ ] Koordinasikan perekaman video presentasi YouTube (alokasi waktu ketiga anggota sesuai `docs/presentation/5_MINUTE_DEMO_SCRIPT.md`)
+- [ ] Siapkan presentasi langsung 15 menit (presentasi + live demo + tanya jawab) pada pertemuan ke 15-16; perekaman video YouTube bersifat opsional sesuai klarifikasi berkas penugasan resmi (`docs/presentation/5_MINUTE_DEMO_SCRIPT.md`)
 - [x] Ekspor Laporan Akhir ke format PDF `Kelompok_4.pdf` untuk dikumpulkan ke e-learning
