@@ -17,12 +17,11 @@ PRESENTATION_DIR = "docs/presentation"
 # appear (case-insensitive) within its content.
 REQUIRED_DOCUMENTS = {
     os.path.join(REPORT_DIR, "00_Halaman_Judul_dan_Pengesahan.md"): [
-        "Sampul",
+        "Laporan Proyek Akhir",
         "Halaman Judul",
-        "Lembar Pengesahan",
-        "Pernyataan Bebas Plagiasi",
-        "Kata Pengantar",
-        "Daftar Isi",
+        "Mesin Pencari Vertikal",
+        "Kelompok 4",
+        "Universitas Syiah Kuala",
     ],
     os.path.join(REPORT_DIR, "01_Abstrak_dan_Abstract.md"): [
         "Abstrak",

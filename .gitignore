@@ -45,3 +45,4 @@ Thumbs.db
 
 # Superpowers scratch
 .superpowers/
+\n# LibreOffice lock files\n.~lock.*#
