@@ -188,6 +188,20 @@ describe("Responsive layout contracts", () => {
     ).toBeTruthy();
   });
 
+  it("SpecsModal portals the dialog to document.body", () => {
+    const { container } = render(
+      <div style={{ transform: "translateY(0)" }}>
+        <SpecsModal document={SAMPLE_ITEM} onClose={() => {}} />
+      </div>
+    );
+
+    const dialog = screen.getByRole("dialog");
+    // A transformed ancestor would otherwise trap the fixed dialog inside
+    // itself and push the centered card off the viewport.
+    expect(container.contains(dialog)).toBe(false);
+    expect(document.body.contains(dialog)).toBe(true);
+  });
+
   it("SpecsModal renders badges for all five source portals", () => {
     const sources = [
       ["Gadgetren", "badge-gadgetren"],
@@ -204,7 +218,8 @@ describe("Responsive layout contracts", () => {
           onClose={() => {}}
         />
       );
-      expect(container.querySelector(`.${badgeClass}`)).not.toBeNull();
+      // The dialog portals to document.body, so badge lookup must too.
+      expect(document.querySelector(`.${badgeClass}`)).not.toBeNull();
       unmount();
     });
   });

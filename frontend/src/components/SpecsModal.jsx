@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { createPortal } from "react-dom";
 import {
   BatteryCharging,
   Camera,
@@ -69,7 +70,11 @@ export default function SpecsModal({ document: doc, onClose }) {
     ? reviewText.trim().split(/\s+/).length
     : 0;
 
-  return (
+  // Portal to document.body: page panes carry a lingering transform from the
+  // fade-up animation, and a transformed ancestor turns `fixed` positioning
+  // into pane-relative positioning, which pushed the centered card far below
+  // the viewport. Rendering at the body level keeps the dialog viewport-fixed.
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4"
       role="dialog"
@@ -223,6 +228,7 @@ export default function SpecsModal({ document: doc, onClose }) {
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
