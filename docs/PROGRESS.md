@@ -130,6 +130,7 @@ Diagram alur berikut menjelaskan mana tugas yang **BISA DIKERJAKAN LANGSUNG (PAR
 - [x] Overhaul frontend: halaman Analisis korpus, strip analisis kesepakatan mesin, Eksak vs Semantik + radar + delta chart + query explorer di Evaluasi, animasi framer-motion, dan dekluttering elemen redundan (Issue #36, 30 Nov 2026)
 - [x] Tindak lanjut anotasi visual: animasi keluar-masuk hasil pencarian, keterbacaan tooltip chart, gradien kuantitas top term, stagger pipeline lab, dan tooltip delta bernilai berwarna (Issue #39, 1 Des 2026)
 - [x] Polishing akhir frontend: gradien top term min-max penuh, tooltip seri netral pada delta chart, dan state pencarian plus pipeline lab yang bertahan antar halaman (Issue #41, 1 Des 2026)
+- [x] Perbaikan modal spesifikasi: portal ke document.body agar dialog tetap ter-center di viewport meski ancestor pane ber-transform (Issue #43, 1 Des 2026)
 - [x] Implementasi script offline indexer (`backend/app/engine/indexer.py`)
 - [x] Perbaiki kegagalan muat S-BERT pada path Windows lebih dari 260 karakter dengan snapshot lokal datar dan script `scripts/download_sbert_model.py` (Issue #27)
 *Tugas Integrasi:*
