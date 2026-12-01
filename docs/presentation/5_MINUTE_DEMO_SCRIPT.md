@@ -1,8 +1,8 @@
 # 5 Minute Demo Script
 
-## Panduan Naskah Pembagian Waktu 5 Menit Presentasi & Video YouTube
+## Panduan Naskah Pembagian Waktu 5 Menit (Demo Inti & Rekam Backup)
 
-Demo ini dipresentasikan oleh seluruh anggota tim Kelompok 4 (Member 1, Member 2 (Fadhlur), dan Member 3 (Khalish)), masing-masing berbicara pada segmen waktunya. Video presentasi berdurasi 5 menit diunggah ke YouTube sebagai salah satu syarat luaran tugas akhir.
+Demo ini dipresentasikan oleh seluruh anggota tim Kelompok 4 (Member 1, Member 2 (Fadhlur), dan Member 3 (Khalish)), masing-masing berbicara pada segmen waktunya. Catatan kepatuhan (1 Des 2026): berkas penugasan resmi mewajibkan presentasi langsung 15 menit (presentasi, live demo, dan tanya jawab) pada pertemuan ke 15-16 serta laporan `Kelompok_4.pdf` via e-learning; tidak ada kewajiban unggah video YouTube. Naskah 5 menit ini dipakai sebagai demo inti pada presentasi langsung dan perekaman cadangan (backup) jika diminta dosen; pengembangan menjadi naskah 15 menit mengikuti struktur segmen yang sama.
 
 ## 0:00 - 1:00 | Intro & Background (Member 3 - Khalish)
 
