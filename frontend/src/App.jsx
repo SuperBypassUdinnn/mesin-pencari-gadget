@@ -1,9 +1,18 @@
-import { useState } from "react";
+import { Suspense, lazy, useState } from "react";
 import { MotionConfig } from "framer-motion";
 import Navbar from "./components/Navbar.jsx";
 import SearchPage from "./pages/SearchPage.jsx";
 import EvaluationDashboard from "./pages/EvaluationDashboard.jsx";
 import AnalysisPage from "./pages/AnalysisPage.jsx";
+
+// Agentation: dev-only visual feedback toolbar (click elements, annotate,
+// structured selectors for AI agents). Lazy-loaded so the production bundle
+// never includes it; disabled under Vitest (MODE === "test") to keep tests
+// free of injected toolbar DOM.
+const isDevRuntime = import.meta.env.DEV && import.meta.env.MODE !== "test";
+const AgentationPanel = isDevRuntime
+  ? lazy(() => import("agentation").then((m) => ({ default: m.Agentation })))
+  : null;
 
 export default function App() {
   const [view, setView] = useState("pencarian");
@@ -41,6 +50,12 @@ export default function App() {
             Syiah Kuala
           </div>
         </footer>
+
+        {AgentationPanel && (
+          <Suspense fallback={null}>
+            <AgentationPanel endpoint="http://localhost:4747" />
+          </Suspense>
+        )}
       </div>
     </MotionConfig>
   );
