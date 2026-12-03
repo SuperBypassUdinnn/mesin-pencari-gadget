@@ -13,6 +13,7 @@ from backend.app.engine.preprocessor import IndonesianPreprocessor
 from backend.app.engine.bm25 import BM25Engine
 from backend.app.engine.sbert import SBERTEngine
 from backend.app.engine.evaluator import IREvaluator
+from backend.app.engine.hybrid import hybrid_rank
 from backend.app.engine.indexer import build_index
 
 DEFAULT_TEST_QUERIES: List[Dict[str, Any]] = [
@@ -205,7 +206,7 @@ def create_app(
         response: Dict[str, Any] = {}
         query = (q or "").strip()
 
-        if algo not in ("bm25", "sbert", "both"):
+        if algo not in ("bm25", "sbert", "both", "hybrid"):
             algo = "both"
 
         if not query:
@@ -213,6 +214,8 @@ def create_app(
                 response["bm25"] = _empty_result()
             if algo in ("sbert", "both"):
                 response["sbert"] = _empty_result()
+            if algo == "hybrid":
+                response["hybrid"] = _empty_result()
             return response
 
         if algo in ("bm25", "both"):
@@ -255,6 +258,26 @@ def create_app(
             else:
                 response["sbert"] = _empty_result()
 
+        if algo == "hybrid":
+            if bm25_eng is None:
+                response["hybrid"] = {
+                    **_empty_result(),
+                    "error": "BM25 engine unavailable: hybrid mode needs both engines.",
+                }
+            else:
+                start = time.perf_counter()
+                ranked, error = hybrid_rank(
+                    bm25_eng, sbert_eng, _query_tokens(query, prep), query, top_k=top_k
+                )
+                latency_ms = (time.perf_counter() - start) * 1000.0
+                payload = {
+                    "results": _build_result_items(app.state.docs, ranked, top_k),
+                    "latency_ms": round(latency_ms, 4),
+                }
+                if error:
+                    payload["error"] = error
+                response["hybrid"] = payload
+
         return response
 
     @app.get("/api/documents/{doc_id}")
@@ -283,6 +306,7 @@ def create_app(
 
         bm25_metrics = empty_metrics()
         sbert_metrics = empty_metrics()
+        hybrid_metrics = empty_metrics()
 
         if app.state.evaluator is not None:
             def bm25_search_fn(query_text: str) -> List[str]:
@@ -306,9 +330,26 @@ def create_app(
                 sbert_search_fn, test_queries, ground_truth
             )
 
+            def hybrid_search_fn(query_text: str) -> List[str]:
+                if app.state.bm25_engine is None:
+                    return []
+                ranked, _ = hybrid_rank(
+                    app.state.bm25_engine,
+                    app.state.sbert_engine,
+                    _query_tokens(query_text, app.state.preprocessor),
+                    query_text,
+                    top_k=10,
+                )
+                return [doc_id for doc_id, _ in ranked]
+
+            hybrid_metrics = app.state.evaluator.evaluate_system(
+                hybrid_search_fn, test_queries, ground_truth
+            )
+
         return {
             "bm25": bm25_metrics,
             "sbert": sbert_metrics,
+            "hybrid": hybrid_metrics,
             "test_queries_count": len(test_queries),
             "queries": [
                 {"id": item.get("id"), "query": item.get("query")}
