@@ -20,8 +20,10 @@ Member 1 membuka tab Evaluation Dashboard pada antarmuka web, meninjau grafik da
 
 Semua anggota merangkum temuan utama secara bergantian: integrasi dual-engine Okapi BM25 dan Sentence-BERT secara berdampingan memberikan cakupan pencarian yang cepat sekaligus adaptif terhadap variasi bahasa alami, siap dilanjutkan ke sesi tanya jawab penguji.
 
-## Persyaratan Video YouTube
+## Rekaman Video Cadangan (Opsional)
 
-- Seluruh anggota tim (Member 1, Fadhlur, Khalish) wajib berbicara di video.
+Sesuai berkas penugasan resmi, rekaman video tidak diwajibkan; segmen berikut hanya disiapkan bila dosen meminta cadangan:
+
+- Seluruh anggota tim (Member 1, Fadhlur, Khalish) berbicara di rekaman.
 - Durasi total maksimal 5 menit sesuai alokasi segmen di atas.
-- Tautan video YouTube dicantumkan pada `README.md` setelah rekaman selesai diunggah.
+- Bila direkam, tautan video dicantumkan pada `README.md` setelah unggah.
