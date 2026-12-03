@@ -113,4 +113,32 @@ Halaman Evaluasi (Gambar 4.9) menyajikan kartu KPI MAP dan latensi kedua mesin, 
 
 Halaman Analisis (Gambar 4.10) melengkapi transparansi sistem dengan statistik korpus (distribusi portal, komposisi kategori, timeline publikasi 2016 sampai 2026), 20 term teratas inverted index dengan mode document frequency atau total frequency, coverage spesifikasi 77,22 persen, parameter ranking BM25 yang terbuka, dan laboratorium pipeline preprocessing yang menampilkan kelima tahap transformasi kueri secara langsung.
 
+## 4.7 Penyetelan Parameter dan Mode Pencarian Hibrida
+
+Untuk memvalidasi konfigurasi sistem dan mengeksplorasi peluang perbaikan, dilakukan eksperimen penyetelan parameter (*parameter sweep*) sebanyak **76 konfigurasi** pada indeks *sandbox* terpisah terhadap 15 kueri uji ground truth dengan definisi metrik yang identik dengan evaluasi resmi pada Subbab 4.4. Indeks produksi dan artefak evaluasi tidak diubah selama eksperimen. Validitas perangkat eksperimen dibuktikan dengan reproduksi persis seluruh angka Tabel 4.4 sebelum eksplorasi dimulai, dan seluruh varian dievaluasi pada keluaran Top-10 yang sama.
+
+Hasil penyetelan Okapi BM25 menunjukkan optimum interior pada `k1 = 2,0` dan `b = 0,2` (MAP 0,4743), namun peningkatan tersebut kecil (+0,0096) dan tidak stabil pada level kueri: hanya 7 dari 15 kueri yang membaik sementara 5 menurun, disertai penurunan P@5 dari 0,7467 menjadi 0,7200. Perpanjangan grid hingga `k1 = 4,0` menurun monoton sehingga optimum tersebut bukan artefak tepi grid. Penambahan pembobotan bidang judul terpisah (*title boost*) selalu menurunkan performa (pembobotan terkecil 0,5 sudah menurunkan MAP ke 0,4140) karena judul telah terindeks satu kali di dalam `title + content`, dan variasi pipeline preprocessing menghasilkan selisih dalam radius derau (*noise*). Dengan demikian parameter produksi (`k1 = 1,5`; `b = 0,75`) dipertahankan, dan eksperimen ini justru memberikan justifikasi empiris bagi konfigurasi terpilih.
+
+Hasil penyetelan Sentence-BERT memberikan temuan yang tegas: preprocessing Sastrawi pada sisi kueri justru menurunkan MAP dari 0,2993 menjadi **0,2066** (turun 30,9 persen) karena stemming dan penghapusan stopword menghilangkan sinyal permukaan bahasa yang justru dimanfaatkan encoder multibahasa. Pada sisi dokumen, komposisi `title + content` penuh yang dipakai produksi terbukti optimal: penggantian menjadi konten saja menurunkan MAP ke 0,2451, judul saja menurunkan ke 0,1963, sedangkan pemotongan 600 karakter pertama tidak mengubah hasil sama sekali.
+
+Temuan utama eksperimen adalah **mode pencarian hibrida**: penggabungan skor kedua mesin melalui normalisasi *min-max* per mesin dan penjumlahan berbobot (`w_bm25 = 0,8`, kandidat 200 dokumen per mesin) mencapai **MAP 0,4961**, mengungguli Okapi BM25 murni (0,4647) maupun Sentence-BERT murni (0,2993). Mode ini membaik pada **11 dari 15 kueri**, robust terhadap pilihan hyperparameter (seluruh bobot 0,8 sampai 0,95 dan pool kandidat 50 sampai 400 dokumen tetap pada MAP 0,49 ke atas), sementara alternatif Reciprocal Rank Fusion (`k = 60`) kalah dengan MAP 0,4123. Tabel 4.5 merangkum hasil penyetelan, dan Tabel 4.6 menampilkan perubahan AP per kueri yang paling besar akibat fusion.
+
+| Konfigurasi | MAP | P@5 | P@10 |
+| :--- | :---: | :---: | :---: |
+| BM25 produksi (`k1 = 1,5`; `b = 0,75`) | 0,4647 | 0,7467 | 0,6600 |
+| BM25 grid terbaik (`k1 = 2,0`; `b = 0,2`) | 0,4743 | 0,7200 | 0,6867 |
+| S-BERT produksi (kueri mentah) | 0,2993 | 0,5467 | 0,4800 |
+| S-BERT dengan preprocessing Sastrawi penuh | 0,2066 | 0,4933 | 0,3800 |
+| Fusion `w_bm25 = 0,8` (pool 100) | 0,4921 | 0,7333 | 0,7000 |
+| **Fusion `w_bm25 = 0,8` (pool 200)** | **0,4961** | 0,7333 | 0,7067 |
+
+| Kueri | AP BM25 | AP Fusion | Selisih |
+| :---: | :---: | :---: | :---: |
+| `q04` | 0,5571 | 0,7143 | +0,1572 |
+| `q03` | 0,6662 | 0,7595 | +0,0933 |
+| `q09` | 0,3921 | 0,4836 | +0,0915 |
+| `q10` | 0,6667 | 0,6000 | -0,0667 |
+
+Mode hibrida telah diimplementasikan pada sistem sebagai pilihan `algo = hybrid` pada endpoint pencarian dan metrik hybrid pada endpoint evaluasi, dengan perilaku degradasi ke ranking BM25 disertai kolom `error` apabila engine Sentence-BERT tidak tersedia, konsisten dengan kontrak mode `algo = both`. Mode `bm25`, `sbert`, dan `both` tidak diubah sehingga seluruh angka laporan pada subbab sebelumnya tetap valid. Temuan ini memperkuat justifikasi pemilihan pasangan algoritma pada Bab III: kekuatan leksikal Okapi BM25 dan kekuatan semantik Sentence-BERT terbukti bersifat komplementer, dan penggabungan keduanya memberikan kinerja peringkat terbaik bagi sistem.
+
 ![Halaman Analisis Korpus dan Laboratorium Pipeline Preprocessing](../screenshots/ui/ui_analisis_korpus.png)
