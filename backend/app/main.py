@@ -1,6 +1,7 @@
 import json
 import os
 import time
+from importlib import metadata as importlib_metadata
 from typing import Any, Dict, List, Optional
 
 from fastapi import FastAPI, HTTPException, Query
@@ -31,6 +32,26 @@ DEFAULT_GROUND_TRUTH: Dict[str, List[str]] = {
     "q05": ["jagatreview_0002"],
     "q06": ["gadgetren_0001"],
 }
+
+def log_dependency_versions() -> Dict[str, str]:
+    """Record installed ML dependency versions at startup.
+
+    torch and sentence-transformers are tightly coupled native stacks; a
+    drifted major version surfaces as an S-BERT engine failure at query
+    time instead of an obvious environment problem (for example a backend
+    started through the system interpreter instead of the project venv).
+    Logging the versions as the first startup lines makes such drift
+    visible immediately and keeps the running demo diagnosable.
+    """
+    versions: Dict[str, str] = {}
+    for distribution in ("torch", "sentence-transformers"):
+        try:
+            versions[distribution] = importlib_metadata.version(distribution)
+        except Exception:
+            versions[distribution] = "not installed"
+        print(f"[API Startup] dependency {distribution}=={versions[distribution]}")
+    return versions
+
 
 def _empty_result() -> Dict[str, Any]:
     return {"results": [], "latency_ms": 0.0}
@@ -93,6 +114,7 @@ def create_app(
     db_path: str = "data/gadget.db",
     processed_dir: str = "data/processed",
 ) -> FastAPI:
+    log_dependency_versions()
     app = FastAPI(title="Indonesian Gadget Vertical Search Engine API")
 
     app.add_middleware(
