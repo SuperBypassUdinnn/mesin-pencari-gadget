@@ -55,9 +55,10 @@ Diagram alur berikut menjelaskan mana tugas yang **BISA DIKERJAKAN LANGSUNG (PAR
   [Hasil Evaluasi 'metrics_summary.json'] ────┬─▶ [Member 1: Dashboard Recharts UI]
                                               └─▶ [Member 3: Tulis Laporan BAB IV & V]
 
-  Jalur Video Presentasi & Demo 5 Menit:
-  [Docker 'make up' Running] ───────────────────▶ [Semua Anggota Rekam Video YouTube]
-                                                  [Semua Anggota Latihan Demo 5 Menit]
+  Jalur Presentasi Langsung 15 Menit:
+  [Docker 'make up' Running] ───────────────────▶ [Semua Anggota Presentasi Live + Demo Inti 5 Menit]
+                                                  [Semua Anggota Latihan Run of Show 15 Menit]
+                                                  [Opsional: Rekam Video Cadangan]
 ```
 
 ---
@@ -73,7 +74,7 @@ Diagram alur berikut menjelaskan mana tugas yang **BISA DIKERJAKAN LANGSUNG (PAR
 | **[#2] Frontend: Dashboard Evaluasi & Slides** | Member 1 | **CLOSED (100%)** | Dashboard Recharts siap; deck slide 5 menit (`frontend/slides/`) dengan catatan pembicara; merged via PR #17 ([Issue #2](https://github.com/SuperBypassUdinnn/mesin-pencari-gadget/issues/2)) |
 | **[#5] Scraper Multi-Sumber (700+ Dokumen)** | Member 3 (Khalish) | **CLOSED (100%)** | 900 artikel dari 5 portal (Jagat Review, Yangcanggih, Droidlime, Gadgetren, Hybrid), 15 kueri ground truth, indeks & evaluasi riil selesai ([Issue #5](https://github.com/SuperBypassUdinnn/mesin-pencari-gadget/issues/5)) |
 | **[#6] Naskah Laporan USK FMIPA (Bab I-V)** | Member 3 (Khalish) Lead | **CLOSED (100%)** | Bab I-V lengkap dengan angka riil, grafik/bukti, dan PDF `Kelompok_4.pdf` ([Issue #6](https://github.com/SuperBypassUdinnn/mesin-pencari-gadget/issues/6)) |
-| **[#7] Demo 5 Menit, Video, & Delivery** | Bersama (M1, M2, M3) | **IN PROGRESS (75%)** | Docker 1-command terverifikasi (health 900 dokumen, BM25, S-BERT, evaluasi, frontend); deck presentasi siap; menunggu rekaman video YouTube ([Issue #7](https://github.com/SuperBypassUdinnn/mesin-pencari-gadget/issues/7)) |
+| **[#7] Presentasi Langsung 15 Menit, Live Demo, & Delivery** | Bersama (M1, M2, M3) | **IN PROGRESS (90%)** | Docker 1-command terverifikasi (health 900 dokumen, BM25, S-BERT, evaluasi, frontend); deck, naskah demo inti 5 menit, dan run-of-show 15 menit siap; menunggu presentasi langsung (pertemuan 15-16) dan submit `Kelompok_4.pdf`; video opsional ([Issue #7](https://github.com/SuperBypassUdinnn/mesin-pencari-gadget/issues/7)) |
 | **[#10] Bugfix: Fail-loud S-BERT loading** | Member 2 (Fadhlurrahman Alaudin) | **CLOSED (100%)** | Diperbaiki & di-merge via PR #14 ([Issue #10](https://github.com/SuperBypassUdinnn/mesin-pencari-gadget/issues/10)) |
 | **[#11] Bugfix: Integritas Daftar Pustaka** | Member 3 (Khalish), via review | **CLOSED (100%)** | Referensi terverifikasi, sitasi APA 1:1, PDF regenerasi ([Issue #11](https://github.com/SuperBypassUdinnn/mesin-pencari-gadget/issues/11)) |
 | **[#12] Bugfix: PDF exporter lintas-platform** | Member 3 (Khalish), via review | **CLOSED (100%)** | Terverifikasi di Linux; \`make report\` aktif ([Issue #12](https://github.com/SuperBypassUdinnn/mesin-pencari-gadget/issues/12)) |
