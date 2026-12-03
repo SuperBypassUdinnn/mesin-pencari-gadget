@@ -29,6 +29,44 @@ _VOID_ELEMENTS = {
 }
 
 
+def _strip_comments_and_strings(code):
+    """Single-pass removal of comments and string literals.
+
+    Doing this in one pass matters: the previous two-step version stripped
+    ``//`` comments before strings, so a URL like ``http://localhost:4747``
+    inside a JSX attribute left an unterminated quote that swallowed the
+    closing tags further down the file.
+    """
+    out = []
+    i = 0
+    n = len(code)
+    while i < n:
+        c = code[i]
+        if c in ('"', "'", "`"):
+            quote = c
+            i += 1
+            while i < n:
+                if code[i] == "\\":
+                    i += 2
+                    continue
+                if code[i] == quote:
+                    i += 1
+                    break
+                i += 1
+            continue
+        if code[i:i+2] == "//":
+            while i < n and code[i] != "\n":
+                i += 1
+            continue
+        if code[i:i+2] == "/*":
+            end = code.find("*/", i + 2)
+            i = n if end < 0 else end + 2
+            continue
+        out.append(c)
+        i += 1
+    return "".join(out)
+
+
 def _strip_comments(code):
     code = re.sub(r"/\*.*?\*/", "", code, flags=re.DOTALL)
     code = re.sub(r"//[^\n]*", "", code)
@@ -117,8 +155,7 @@ def _iter_tags(code):
 
 
 def is_valid_jsx(code):
-    code = _strip_comments(code)
-    code = _strip_strings(code)
+    code = _strip_comments_and_strings(code)
     stack = []
     for closing, name, self_closing in _iter_tags(code):
         if self_closing or name.lower() in _VOID_ELEMENTS:
