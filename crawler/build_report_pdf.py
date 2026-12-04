@@ -1,3 +1,26 @@
+"""Build the course report PDF in the USK FMIPA Tugas Akhir layout.
+
+Reference: docs/report/template/PEDOMAN_FORMAT_USK.md and
+docs/report/template/template_ta_fmipa_usk_2024.pdf (Lampiran 7-17). The
+report implements the page setup (A4, margins left 4 cm / top 3 cm /
+right 3 cm / bottom 3 cm, Times New Roman 12 pt, 1.5 line spacing,
+justified text with first-line indents) and the page numbering scheme
+(front matter in lowercase roman numerals, bottom centre; body chapters
+in Arabic numerals, top right, except the first page of every chapter
+where the number sits at the bottom centre).
+
+Excluded on purpose per the course brief: lembar pengesahan, pernyataan
+bebas plagiasi, halaman deklarasi, publication/distribution forms, and
+the "Lampiran N" annotation labels the template uses to describe its own
+format pages.
+
+The build is a two-pass pipeline: pass 1 renders the document with
+placeholder daftar entries, measures real page numbers for every heading,
+table caption, and figure (pdftotext + pdfimages), and pass 2 re-renders
+with the measured entries and stamps the page numbers (reportlab + pypdf)
+because headless Chromium cannot draw CSS margin boxes.
+"""
+
 import base64
 import html
 import os
@@ -6,32 +29,52 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
-from typing import List
+from typing import Dict, List, Optional, Tuple
 
 from markdown_it import MarkdownIt
 
-REPORT_FILES = [
-    "docs/report/00_Halaman_Judul_dan_Pengesahan.md",
-    "docs/report/01_Abstrak_dan_Abstract.md",
-    "docs/report/BAB_I_Pendahuluan.md",
-    "docs/report/BAB_II_Tinjauan_Kepustakaan.md",
-    "docs/report/BAB_III_Metode_Penelitian.md",
-    "docs/report/BAB_IV_Hasil_dan_Pembahasan.md",
-    "docs/report/BAB_V_Kesimpulan_dan_Saran.md",
-    "docs/report/Daftar_Pustaka.md",
-    "docs/report/Lampiran_Kontribusi_Anggota.md",
+REPORT_DIR = Path("docs/report")
+CHAPTER_FILES = [
+    REPORT_DIR / "BAB_I_Pendahuluan.md",
+    REPORT_DIR / "BAB_II_Tinjauan_Kepustakaan.md",
+    REPORT_DIR / "BAB_III_Metode_Penelitian.md",
+    REPORT_DIR / "BAB_IV_Hasil_dan_Pembahasan.md",
+    REPORT_DIR / "BAB_V_Kesimpulan_dan_Saran.md",
+    REPORT_DIR / "Daftar_Pustaka.md",
+    REPORT_DIR / "Lampiran_Kontribusi_Anggota.md",
 ]
+IDENTITY_FILE = REPORT_DIR / "00_Halaman_Judul_dan_Pengesahan.md"
+ABSTRACT_FILE = REPORT_DIR / "01_Abstrak_dan_Abstract.md"
+FOREWORD_FILE = REPORT_DIR / "02_Kata_Pengantar.md"
+LOGO_FILE = REPORT_DIR / "assets" / "usk-logo-black-white.png"
+OUTPUT_PDF = REPORT_DIR / "Kelompok_4.pdf"
+
+CHAPTER_LABELS = {
+    "BAB_I_Pendahuluan.md": ("BAB I", "PENDAHULUAN"),
+    "BAB_II_Tinjauan_Kepustakaan.md": ("BAB II", "TINJAUAN KEPUSTAKAAN"),
+    "BAB_III_Metode_Penelitian.md": ("BAB III", "METODE PENELITIAN"),
+    "BAB_IV_Hasil_dan_Pembahasan.md": ("BAB IV", "HASIL DAN PEMBAHASAN"),
+    "BAB_V_Kesimpulan_dan_Saran.md": ("BAB V", "KESIMPULAN DAN SARAN"),
+    "Daftar_Pustaka.md": ("DAFTAR PUSTAKA", None),
+    "Lampiran_Kontribusi_Anggota.md": ("LAMPIRAN", "MATRIKS KONTRIBUSI ANGGOTA"),
+}
 
 EDGE_CANDIDATES = [
     r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
     r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
     r"C:\Program Files\Google\Chrome\Application\chrome.exe",
-    # macOS application bundles
     "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
 ]
-
-BROWSER_COMMANDS = ["msedge", "microsoft-edge", "microsoft-edge-stable", "google-chrome", "google-chrome-stable", "chromium", "chromium-browser"]
+BROWSER_COMMANDS = [
+    "msedge",
+    "microsoft-edge",
+    "microsoft-edge-stable",
+    "google-chrome",
+    "google-chrome-stable",
+    "chromium",
+    "chromium-browser",
+]
 
 
 def _find_browser() -> str:
@@ -47,6 +90,51 @@ def _find_browser() -> str:
         "Install Microsoft Edge or Google Chrome (or set PATH to include it)."
     )
 
+
+# ---------------------------------------------------------------------------
+# Identity parsing (single source of truth: 00_Halaman_Judul_dan_Pengesahan.md)
+# ---------------------------------------------------------------------------
+
+def _parse_identity() -> Dict[str, object]:
+    raw = IDENTITY_FILE.read_text(encoding="utf-8")
+    lines = [line.strip().lstrip("*").strip() for line in raw.splitlines()]
+
+    def find(prefix: str) -> str:
+        for line in lines:
+            if line.startswith(prefix):
+                return line[len(prefix):].strip().rstrip("*").strip()
+        raise ValueError(f"Identity line starting with {prefix!r} not found")
+
+    subtitle_lines = [
+        line.lstrip("#").strip()
+        for line in raw.splitlines()
+        if re.match(r"^#{2,3}\s+", line) and "Halaman Judul" not in line
+    ]
+    if len(subtitle_lines) < 2:
+        raise ValueError("Cover subtitle lines not found in the identity file")
+    subtitle, subtitle2 = subtitle_lines[0], subtitle_lines[1]
+    members: List[Tuple[str, str]] = []
+    for line in lines:
+        match = re.match(r"^\d+\.\s+(.+?)\s*\(NPM\.\s*([^)]+)\)", line)
+        if match:
+            members.append((match.group(1), match.group(2)))
+    if len(members) != 3:
+        raise ValueError(f"Expected 3 team members, parsed {len(members)}")
+    dosen_match = re.search(r"\*\*Dosen Pengampu:\*\*\s*(.+?)(?:\s*\(|$)", raw)
+    if not dosen_match:
+        raise ValueError("Dosen Pengampu line not found in the identity file")
+    dosen = dosen_match.group(1).strip()
+    return {
+        "subtitle": subtitle,
+        "subtitle2": subtitle2,
+        "members": members,
+        "dosen": dosen,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Markdown helpers (math preprocessing + local image embedding, unchanged)
+# ---------------------------------------------------------------------------
 
 def _extract_braced(text: str, start: int) -> tuple[str, int]:
     """Extract balanced {...} group starting at index `start`."""
@@ -127,8 +215,18 @@ def _preprocess_math(md_text: str) -> str:
     return md_text
 
 
-def _embed_local_images(html_body: str, base_dir: Path) -> str:
+def _embed_local_images(
+    html_body: str, base_dir: Path, figure_prefix: Optional[str]
+) -> Tuple[str, List[Tuple[str, str]]]:
+    """Embed local images as data URIs and number figures per chapter.
+
+    Returns the rewritten HTML plus ordered ``(label, title)`` pairs for
+    the daftar gambar. ``figure_prefix`` is the chapter Arabic numeral
+    (for example ``"4"`` produces Gambar 4.1, 4.2, ...).
+    """
     img_pattern = re.compile(r'<img\s+([^>]*?)src="([^"]+)"([^>]*?)/?>', re.IGNORECASE)
+    labels: List[Tuple[str, str]] = []
+    counter = {"index": 0}
 
     def _replace(match: re.Match) -> str:
         before, src, after = match.group(1), match.group(2), match.group(3)
@@ -140,178 +238,424 @@ def _embed_local_images(html_body: str, base_dir: Path) -> str:
         encoded = base64.b64encode(img_path.read_bytes()).decode("ascii")
         alt_match = re.search(r'alt="([^"]*)"', before + after)
         caption = html.unescape(alt_match.group(1)) if alt_match else ""
-        cap_html = f"<figcaption>{html.escape(caption)}</figcaption>" if caption else ""
+        counter["index"] += 1
+        label = f"Gambar {figure_prefix}.{counter['index']}"
+        labels.append((label, caption))
+        cap_html = f"<figcaption><b>{label}</b> {html.escape(caption)}</figcaption>"
         return (
             f'<figure class="report-figure">'
             f'<img {before}src="data:image/png;base64,{encoded}"{after}/>'
             f"{cap_html}</figure>"
         )
 
-    return img_pattern.sub(_replace, html_body)
+    return img_pattern.sub(_replace, html_body), labels
 
 
-def _render_front_matter(md: MarkdownIt, raw_text: str, base_dir: Path) -> str:
-    md_front = MarkdownIt("commonmark", {"html": True, "breaks": True}).enable("table")
-    parts = [p.strip() for p in raw_text.split("\n---\n") if p.strip()]
-    sections: List[str] = []
-    for idx, part in enumerate(parts):
-        # Strip top "# Halaman Judul dan Pengesahan" header from the first chunk
-        cleaned = re.sub(r"^#\s+Halaman Judul dan Pengesahan\s*", "", part).strip()
-        is_cover = "## Sampul" in cleaned or "## Halaman Judul" in cleaned
-        cleaned = re.sub(r"^##\s+(Sampul|Halaman Judul)\s*", "", cleaned).strip()
-        html_part = md_front.render(_preprocess_math(cleaned))
-        html_part = _embed_local_images(html_part, base_dir)
-        cls = "front-cover page-break" if is_cover else "front-section page-break"
-        sections.append(f'<section class="{cls}">{html_part}</section>')
-    return "\n".join(sections)
+def _table_captions(raw_md: str) -> List[Tuple[str, str]]:
+    """Collect ordered ``Tabel <n>.<m> <title>`` caption lines from a chapter."""
+    captions = []
+    for line in raw_md.splitlines():
+        match = re.match(r"^Tabel\s+(\d+\.\d+)\s+(.+?)\s*$", line.strip())
+        if match:
+            captions.append((f"Tabel {match.group(1)}", match.group(2)))
+    return captions
 
 
-def _render_chapter(md: MarkdownIt, path: Path) -> str:
+def _render_chapter(md: MarkdownIt, path: Path) -> Tuple[str, dict]:
+    """Render one body chapter in the USK chapter layout.
+
+    The markdown ``# BAB IV Hasil dan Pembahasan`` heading is replaced by
+    the two-line centred chapter block (BAB IV / HASIL DAN PEMBAHASAN),
+    figures are numbered per chapter, and table caption paragraphs get a
+    dedicated class. Returns the section HTML plus the daftar entries
+    (headings, tables, figures) collected from this chapter.
+    """
     raw = path.read_text(encoding="utf-8")
-    if path.name.startswith("00_"):
-        return _render_front_matter(md, raw, path.parent)
+    label_main, label_sub = CHAPTER_LABELS[path.name]
+    figure_prefix = None
+    for candidate in ("I", "II", "III", "IV", "V"):
+        if path.name.startswith(f"BAB_{candidate}_"):
+            figure_prefix = {"I": "1", "II": "2", "III": "3", "IV": "4", "V": "5"}[candidate]
     processed = _preprocess_math(raw)
     rendered = md.render(processed)
-    rendered = _embed_local_images(rendered, path.parent)
-    return f'<section class="chapter page-break">{rendered}</section>'
+    figure_entries: List[Tuple[str, str]] = []
+    if figure_prefix:
+        rendered, figure_entries = _embed_local_images(rendered, path.parent, figure_prefix)
+
+    # Style markdown table caption paragraphs ("Tabel N.M ...") and collect
+    # them for the daftar tabel.
+    table_entries: List[Tuple[str, str]] = []
+    for table_label, title in _table_captions(raw):
+        pattern = re.compile(rf"<p>\s*<strong>{re.escape(table_label)}</strong>\s*(.*?)</p>")
+        replacement = (
+            f'<p class="table-caption"><strong>{table_label}</strong> \\1</p>'
+        )
+        if pattern.search(rendered):
+            rendered = pattern.sub(replacement, rendered, count=1)
+            table_entries.append((table_label, title))
+
+    # Chapter heading block: drop the markdown h1, prepend the centred
+    # two-line chapter label.
+    rendered = re.sub(r"^<h1>[^<]*</h1>\s*", "", rendered, count=1)
+    if label_sub:
+        heading = (
+            f'<div class="chapter-title"><div>{label_main}</div>'
+            f"<div>{label_sub}</div></div>"
+        )
+    else:
+        heading = f'<div class="chapter-title"><div>{label_main}</div></div>'
+    rendered = heading + rendered
+
+    heading_entries: List[Tuple[str, str]] = []
+    for match in re.finditer(r"<h2>(\d+\.\d+[^<]*)</h2>", rendered):
+        label = re.sub(r"<[^>]+>", "", match.group(1)).strip()
+        heading_entries.append((label, ""))
+
+    info = {
+        "label": label_main,
+        "headings": heading_entries,
+        "tables": table_entries,
+        "figures": figure_entries,
+    }
+    spacing = " single-space" if path.name == "Daftar_Pustaka.md" else ""
+    return f'<section class="chapter{spacing} page-break">{rendered}</section>', info
 
 
-def build_pdf(output_pdf: str = "docs/report/Kelompok_4.pdf") -> str:
-    md = MarkdownIt("commonmark", {"html": True}).enable("table")
-    sections = [_render_chapter(md, Path(p)) for p in REPORT_FILES]
+# ---------------------------------------------------------------------------
+# Front matter: cover, abstrak, kata pengantar, daftar
+# ---------------------------------------------------------------------------
 
-    full_html = f"""<!DOCTYPE html>
+def _render_cover(identity: Dict[str, object]) -> str:
+    """Render the cover page following template Lampiran 7."""
+    title = f"{identity['subtitle']} {identity['subtitle2']}".upper()
+    member_blocks = "".join(
+        f'<p class="cover-member">{html.escape(name.upper())}</p>'
+        f'<p class="cover-npm">NPM {html.escape(npm)}</p>'
+        for name, npm in identity["members"]
+    )
+    logo_b64 = base64.b64encode(LOGO_FILE.read_bytes()).decode("ascii")
+    return f"""
+<section class="cover page-break">
+  <p class="cover-title">{html.escape(title)}</p>
+  <p class="cover-kind">LAPORAN PROYEK AKHIR</p>
+  <p class="cover-purpose">Diajukan untuk melengkapi tugas-tugas dan memenuhi
+  syarat-syarat guna menyelesaikan mata kuliah Penelusuran Informasi</p>
+  <p class="cover-oleh">Oleh:</p>
+  {member_blocks}
+  <p class="cover-logo"><img src="data:image/png;base64,{logo_b64}" alt="Logo USK"/></p>
+  <p class="cover-inst">PROGRAM STUDI INFORMATIKA<br/>
+  JURUSAN ILMU KOMPUTER<br/>
+  FAKULTAS MATEMATIKA DAN ILMU PENGETAHUAN ALAM<br/>
+  UNIVERSITAS SYIAH KUALA, BANDA ACEH<br/>
+  2026</p>
+</section>"""
+
+
+def _render_abstract_pages(md_front: MarkdownIt) -> List[str]:
+    """Render the ABSTRAK and ABSTRACT pages from 01_Abstrak_dan_Abstract.md."""
+    raw = ABSTRACT_FILE.read_text(encoding="utf-8")
+    raw = re.sub(r"^#\s+Abstrak dan Abstract\s*$", "", raw, flags=re.MULTILINE)
+    parts = re.split(r"^##\s+Abstrak Bahasa Indonesia.*$", raw, flags=re.MULTILINE)
+    rest = parts[1] if len(parts) > 1 else raw
+    sub_parts = re.split(r"^##\s+Abstract English.*$", rest, flags=re.MULTILINE)
+    id_text = sub_parts[0].strip()
+    en_text = sub_parts[1].strip() if len(sub_parts) > 1 else ""
+
+    pages = []
+    for heading, text in (("ABSTRAK", id_text), ("ABSTRACT", en_text)):
+        body = md_front.render(_preprocess_math(text))
+        body = re.sub(r"\s*Kata kunci:", " <i>Kata kunci:</i>", body, count=1)
+        body = re.sub(r"\s*Keywords:", " <i>Keywords:</i>", body, count=1)
+        pages.append(
+            f'<section class="front-section single-space page-break">'
+            f'<h2 class="front-heading">{heading}</h2>{body}</section>'
+        )
+    return pages
+
+
+def _render_foreword(md_front: MarkdownIt) -> str:
+    """Render the KATA PENGANTAR page from 02_Kata_Pengantar.md."""
+    body = md_front.render(_preprocess_math(FOREWORD_FILE.read_text(encoding="utf-8")))
+    return (
+        f'<section class="front-section page-break">'
+        f'<h2 class="front-heading">KATA PENGANTAR</h2>{body}</section>'
+    )
+
+
+def _daftar_section(title: str, entries: List[Tuple[str, str, int]]) -> str:
+    """Render one daftar page with dot leaders and right-aligned numbers."""
+    rows = []
+    for label, page, level in entries:
+        indent_class = f" lv{level}"
+        rows.append(
+            f'<div class="toc-row{indent_class}"><span class="toc-label">'
+            f"{html.escape(label)}</span><span class=\"toc-dots\"></span>"
+            f'<span class="toc-page">{html.escape(str(page))}</span></div>'
+        )
+    body = "".join(rows)
+    return (
+        f'<section class="front-section single-space page-break">'
+        f'<h2 class="front-heading">{title}</h2>{body}</section>'
+    )
+
+
+# ---------------------------------------------------------------------------
+# Pass-1 measurement
+# ---------------------------------------------------------------------------
+
+def _page_texts(pdf_path: Path) -> List[str]:
+    """Return the extracted text of every page of ``pdf_path``."""
+    info = subprocess.run(
+        ["pdfinfo", str(pdf_path)], capture_output=True, text=True, check=True
+    ).stdout
+    total = int(re.search(r"Pages:\s+(\d+)", info).group(1))
+    pages = []
+    for page in range(1, total + 1):
+        text = subprocess.run(
+            ["pdftotext", "-f", str(page), "-l", str(page), str(pdf_path), "-"],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+        pages.append(text)
+    return pages
+
+
+def _measure(pdf_path: Path, chapter_infos: List[dict]) -> dict:
+    """Locate every daftar entry and the body page offset in the pass-1 PDF."""
+    pages = _page_texts(pdf_path)
+    stripped = [[line.strip() for line in page.splitlines()] for page in pages]
+
+    body_first = None
+    for index, lines in enumerate(stripped, start=1):
+        if any(line == "BAB I" for line in lines) and any(
+            "PENDAHULUAN" in line for line in lines
+        ):
+            body_first = index
+            break
+    if body_first is None:
+        raise RuntimeError("BAB I start page not found in pass-1 PDF")
+    front_count = body_first - 1
+
+    front_pages: Dict[str, int] = {}
+    for index, lines in enumerate(stripped[1:front_count], start=2):
+        for line in lines:
+            if line in ("ABSTRAK", "ABSTRACT", "KATA PENGANTAR"):
+                front_pages.setdefault(line, index)
+
+    chapter_starts: Dict[str, int] = {}
+    for index, lines in enumerate(stripped[body_first - 1 :], start=body_first):
+        for line in lines:
+            if line in ("BAB I", "BAB II", "BAB III", "BAB IV", "BAB V") or line in (
+                "DAFTAR PUSTAKA",
+                "LAMPIRAN",
+            ):
+                chapter_starts.setdefault(line, index)
+
+    heading_pages: Dict[str, int] = {}
+    table_pages: Dict[str, int] = {}
+    for index, lines in enumerate(stripped[body_first - 1 :], start=body_first):
+        for line in lines:
+            heading_match = re.match(r"^(\d+\.\d+)\s+\S", line)
+            if heading_match and heading_match.group(1) not in heading_pages:
+                heading_pages[heading_match.group(1)] = index
+            table_match = re.match(r"^(Tabel\s+\d+\.\d+)\b", line)
+            if table_match and table_match.group(1) not in table_pages:
+                table_pages[table_match.group(1)] = index
+
+    images = subprocess.run(
+        ["pdfimages", "-list", str(pdf_path)], capture_output=True, text=True, check=True
+    ).stdout.splitlines()[2:]
+    figure_pages = [int(row.split()[0]) for row in images if row.strip()]
+
+    return {
+        "front_count": front_count,
+        "front_pages": front_pages,
+        "chapter_starts": chapter_starts,
+        "heading_pages": heading_pages,
+        "table_pages": table_pages,
+        "figure_pages": figure_pages,
+        "chapter_infos": chapter_infos,
+    }
+
+
+def _roman(number: int) -> str:
+    values = [
+        (1000, "m"), (900, "cm"), (500, "d"), (400, "cd"), (100, "c"), (90, "xc"),
+        (50, "l"), (40, "xl"), (10, "x"), (9, "ix"), (5, "v"), (4, "iv"), (1, "i"),
+    ]
+    result = []
+    for value, symbol in values:
+        while number >= value:
+            result.append(symbol)
+            number -= value
+    return "".join(result)
+
+
+def _stamp_page_numbers(pdf_path: Path, measurement: dict) -> None:
+    """Stamp page numbers onto the rendered PDF per the USK numbering rules.
+
+    Front matter (after the unnumbered cover) gets lowercase roman
+    numerals at the bottom centre; body pages get Arabic numerals at the
+    top right, except chapter start pages where the number sits at the
+    bottom centre.
+    """
+    from io import BytesIO
+
+    from pypdf import PdfReader, PdfWriter
+    from reportlab.lib.pagesizes import A4
+    from reportlab.pdfgen import canvas
+
+    from pypdf.generic import RectangleObject
+
+    writer = PdfWriter(clone_from=str(pdf_path))
+    front_count = measurement["front_count"]
+    chapter_starts = {
+        measurement["chapter_starts"][key]
+        for key in measurement["chapter_starts"]
+    }
+    page_width, page_height = A4
+
+    buffer = BytesIO()
+    overlay_canvas = canvas.Canvas(buffer, pagesize=A4)
+    for index in range(1, len(writer.pages) + 1):
+        # showPage() resets the canvas font, so set it on every page.
+        overlay_canvas.setFont("Times-Roman", 12)
+        if index == 1:
+            overlay_canvas.showPage()
+            continue
+        if index <= front_count:
+            text = _roman(index)
+            overlay_canvas.drawCentredString(
+                page_width / 2, 1.5 * 28.35, text
+            )
+        else:
+            arabic = str(index - front_count)
+            if index in chapter_starts:
+                overlay_canvas.drawCentredString(
+                    page_width / 2, 1.5 * 28.35, arabic
+                )
+            else:
+                overlay_canvas.drawRightString(
+                    page_width - 3 * 28.35, page_height - 1.6 * 28.35, arabic
+                )
+        overlay_canvas.showPage()
+    overlay_canvas.save()
+    buffer.seek(0)
+
+    overlay_reader = PdfReader(buffer)
+    for index, page in enumerate(writer.pages):
+        page.merge_page(overlay_reader.pages[index])
+        page.mediabox = RectangleObject([0, 0, page_width, page_height])
+
+    with open(pdf_path, "wb") as handle:
+        writer.write(handle)
+
+
+# ---------------------------------------------------------------------------
+# HTML assembly, two-pass build
+# ---------------------------------------------------------------------------
+
+CSS = """
+  @page { size: A4; margin: 3cm 3cm 3cm 4cm; }
+  body {
+    font-family: "Times New Roman", Times, serif;
+    font-size: 12pt;
+    line-height: 1.5;
+    color: #000000;
+    margin: 0;
+    padding: 0;
+  }
+  .page-break { page-break-after: always; break-after: page; }
+  section:last-child { page-break-after: auto; break-after: auto; }
+
+  .cover { text-align: center; }
+  .cover p { text-align: center; text-indent: 0; }
+  .cover-title {
+    font-size: 18pt; font-weight: bold; text-transform: uppercase;
+    margin: 18pt 0 0 0; line-height: 1.3;
+  }
+  .cover-kind { font-size: 16pt; font-weight: bold; margin-top: 22pt; }
+  .cover-purpose { font-size: 12pt; margin-top: 16pt; }
+  .cover-oleh { font-size: 14pt; margin-top: 16pt; }
+  .cover-member {
+    font-size: 14pt; font-weight: bold; text-decoration: underline;
+    text-transform: uppercase; margin: 4pt 0 0 0;
+  }
+  .cover-npm { font-size: 14pt; font-weight: bold; margin: 0 0 2pt 0; }
+  .cover-logo { margin: 10pt 0; }
+  .cover-logo img { width: 3.5cm; height: auto; }
+  .cover-inst {
+    font-size: 14pt; font-weight: bold; line-height: 1.45; margin-top: 8pt;
+  }
+
+  .front-heading, .chapter-title {
+    text-align: center; font-size: 14pt; font-weight: bold;
+    text-transform: uppercase; margin: 0 0 18pt 0;
+  }
+  .chapter-title div + div { margin-top: 2pt; }
+  h2 {
+    font-size: 12pt; font-weight: bold; margin-top: 14pt; margin-bottom: 6pt;
+    text-align: left; page-break-after: avoid;
+  }
+  h3 {
+    font-size: 12pt; font-weight: bold; margin-top: 12pt; margin-bottom: 4pt;
+    text-align: left; page-break-after: avoid;
+  }
+  .chapter p, .front-section p {
+    text-align: justify; margin: 0 0 8pt 0; text-indent: 1cm;
+  }
+  .single-space p, .single-space li { line-height: 1.15; }
+  .front-section p { text-indent: 0; }
+  ul, ol { margin: 6pt 0 10pt 0; padding-left: 20pt; }
+  li { text-align: justify; margin-bottom: 4pt; }
+  code {
+    font-family: "Consolas", "Courier New", monospace; font-size: 10pt;
+    background-color: #f3f4f6; padding: 1pt 3pt; border-radius: 2pt;
+  }
+  table {
+    width: 100%; border-collapse: collapse; margin: 8pt 0 12pt 0;
+    font-size: 10pt; line-height: 1.3;
+  }
+  th, td { border: 1px solid #374151; padding: 4pt 6pt; vertical-align: top; text-align: left; }
+  th { background-color: #e5e7eb; font-weight: bold; text-align: center; }
+  tr { break-inside: avoid; page-break-inside: avoid; }
+  .table-caption {
+    text-indent: 0; text-align: center; font-size: 11pt;
+    margin: 10pt 0 4pt 0; page-break-after: avoid;
+  }
+  .equation {
+    text-align: center; margin: 10pt 0; padding: 6pt 10pt; font-style: italic;
+  }
+  .inline-math { font-style: italic; }
+  figure.report-figure {
+    margin: 12pt 0 14pt 0; text-align: center;
+    break-inside: avoid; page-break-inside: avoid;
+  }
+  figure.report-figure img { max-width: 100%; height: auto; }
+  figure.report-figure figcaption {
+    font-size: 11pt; margin-top: 5pt; text-align: center; text-indent: 0;
+  }
+
+  .toc-row { display: flex; align-items: baseline; margin-bottom: 3pt; }
+  .toc-row.lv1 { margin-left: 0; font-weight: bold; }
+  .toc-row.lv2 { margin-left: 0.75cm; }
+  .toc-label { white-space: nowrap; }
+  .toc-dots {
+    flex: 1; border-bottom: 1.5px dotted #000; margin: 0 4pt; min-width: 24pt;
+    transform: translateY(-3pt);
+  }
+  .toc-page { white-space: nowrap; }
+"""
+
+
+def _assemble_html(sections: List[str]) -> str:
+    return f"""<!DOCTYPE html>
 <html lang="id">
 <head>
 <meta charset="utf-8" />
 <title>Laporan Proyek Akhir Penelusuran Informasi - Kelompok 4</title>
-<style>
-  @page {{
-    size: A4;
-    margin: 3cm 3cm 3cm 4cm;
-  }}
-  body {{
-    font-family: "Times New Roman", Times, serif;
-    font-size: 12pt;
-    line-height: 1.5;
-    color: #111827;
-    margin: 0;
-    padding: 0;
-  }}
-  .page-break {{
-    page-break-after: always;
-    break-after: page;
-  }}
-  section:last-child {{
-    page-break-after: auto;
-    break-after: auto;
-  }}
-  .front-cover {{
-    text-align: center;
-    padding-top: 24pt;
-  }}
-  .front-cover p {{
-    text-align: center;
-    margin: 12pt 0;
-  }}
-  .front-cover ol {{
-    display: inline-block;
-    text-align: left;
-    margin: 8pt auto;
-  }}
-  .front-section h2, .chapter h1 {{
-    text-align: center;
-    font-size: 14pt;
-    font-weight: bold;
-    text-transform: uppercase;
-    margin-top: 0;
-    margin-bottom: 16pt;
-  }}
-  h2 {{
-    font-size: 12.5pt;
-    font-weight: bold;
-    margin-top: 16pt;
-    margin-bottom: 6pt;
-    page-break-after: avoid;
-  }}
-  h3 {{
-    font-size: 12pt;
-    font-weight: bold;
-    margin-top: 12pt;
-    margin-bottom: 4pt;
-    page-break-after: avoid;
-  }}
-  .chapter p, .front-section p {{
-    text-align: justify;
-    margin: 0 0 10pt 0;
-  }}
-  ul, ol {{
-    margin: 6pt 0 10pt 0;
-    padding-left: 20pt;
-  }}
-  li {{
-    text-align: justify;
-    margin-bottom: 4pt;
-  }}
-  code {{
-    font-family: "Consolas", "Courier New", monospace;
-    font-size: 10pt;
-    background-color: #f3f4f6;
-    padding: 1pt 3pt;
-    border-radius: 2pt;
-  }}
-  table {{
-    width: 100%;
-    border-collapse: collapse;
-    margin: 10pt 0 14pt 0;
-    font-size: 10pt;
-    line-height: 1.35;
-  }}
-  th, td {{
-    border: 1px solid #374151;
-    padding: 5pt 6pt;
-    vertical-align: top;
-    text-align: left;
-  }}
-  th {{
-    background-color: #e5e7eb;
-    font-weight: bold;
-    text-align: center;
-  }}
-  tr {{
-    break-inside: avoid;
-    page-break-inside: avoid;
-  }}
-  .equation {{
-    text-align: center;
-    margin: 10pt 0;
-    padding: 6pt 10pt;
-    font-style: italic;
-    background: #f9fafb;
-    border-left: 3px solid #2563eb;
-  }}
-  .inline-math {{
-    font-style: italic;
-  }}
-  figure.report-figure {{
-    margin: 12pt 0 16pt 0;
-    text-align: center;
-    break-inside: avoid;
-    page-break-inside: avoid;
-  }}
-  figure.report-figure img {{
-    max-width: 100%;
-    height: auto;
-    border: 1px solid #d1d5db;
-  }}
-  figure.report-figure figcaption {{
-    font-size: 10pt;
-    font-style: italic;
-    color: #374151;
-    margin-top: 5pt;
-    text-align: center;
-  }}
-</style>
+<style>{CSS}</style>
 </head>
 <body>
 {''.join(sections)}
@@ -319,14 +663,14 @@ def build_pdf(output_pdf: str = "docs/report/Kelompok_4.pdf") -> str:
 </html>
 """
 
+
+def _render_pdf(html_text: str, out_path: Path) -> None:
     browser = _find_browser()
-    out_path = Path(output_pdf).resolve()
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-
-    with tempfile.NamedTemporaryFile("w", suffix=".html", delete=False, encoding="utf-8") as tmp:
-        tmp.write(full_html)
+    with tempfile.NamedTemporaryFile(
+        "w", suffix=".html", delete=False, encoding="utf-8"
+    ) as tmp:
+        tmp.write(html_text)
         tmp_html = tmp.name
-
     try:
         cmd = [
             browser,
@@ -338,13 +682,112 @@ def build_pdf(output_pdf: str = "docs/report/Kelompok_4.pdf") -> str:
         ]
         result = subprocess.run(cmd, capture_output=True, text=True, check=False)
         if result.returncode != 0 or not out_path.is_file():
-            raise RuntimeError(f"PDF export failed (code={result.returncode}): {result.stderr}")
+            raise RuntimeError(
+                f"PDF export failed (code={result.returncode}): {result.stderr}"
+            )
     finally:
         if os.path.exists(tmp_html):
             os.remove(tmp_html)
 
+
+def _build_daftar_front(measurement: dict) -> str:
+    """Build the DAFTAR ISI / TABEL / GAMBAR sections from the measurement."""
+    front_pages = measurement["front_pages"]
+    isi: List[Tuple[str, str, int]] = [
+        ("ABSTRAK", _roman(front_pages.get("ABSTRAK", 2)), 0),
+        ("ABSTRACT", _roman(front_pages.get("ABSTRACT", 3)), 0),
+        ("KATA PENGANTAR", _roman(front_pages.get("KATA PENGANTAR", 4)), 0),
+    ]
+    body_offset = measurement["front_count"]
+    for info in measurement["chapter_infos"]:
+        start = measurement["chapter_starts"].get(info["label"])
+        label = info["label"]
+        isi.append((label, str(start - body_offset) if start else "0", 0))
+        if label.startswith("BAB"):
+            for heading, _ in info["headings"]:
+                number = heading.split()[0]
+                page = measurement["heading_pages"].get(number)
+                isi.append((heading, str(page - body_offset) if page else "0", 1))
+    daftar_isi = _daftar_section("DAFTAR ISI", isi)
+
+    daftar_tabel_entries = [
+        (label, str(measurement["table_pages"].get(label, 0) - body_offset), 0)
+        for info in measurement["chapter_infos"]
+        for label, _ in info["tables"]
+    ]
+    daftar_tabel = _daftar_section("DAFTAR TABEL", daftar_tabel_entries)
+
+    figure_entries: List[Tuple[str, str, int]] = []
+    for info in measurement["chapter_infos"]:
+        for fig_index, (label, _) in enumerate(info["figures"]):
+            global_index = sum(
+                len(other["figures"])
+                for other in measurement["chapter_infos"]
+                [: measurement["chapter_infos"].index(info)]
+            ) + fig_index
+            page = (
+                measurement["figure_pages"][global_index]
+                if global_index < len(measurement["figure_pages"])
+                else 0
+            )
+            figure_entries.append(
+                (label, str(page - body_offset if page else 0), 0)
+            )
+    daftar_gambar = _daftar_section("DAFTAR GAMBAR", figure_entries)
+    return daftar_isi + daftar_tabel + daftar_gambar
+
+
+def build_pdf(output_pdf: str = "docs/report/Kelompok_4.pdf") -> str:
+    identity = _parse_identity()
+    md = MarkdownIt("commonmark", {"html": True}).enable("table")
+    md_front = MarkdownIt("commonmark", {"html": True, "breaks": True}).enable("table")
+
+    cover = _render_cover(identity)
+    front_sections = _render_abstract_pages(md_front)
+    front_sections.append(_render_foreword(md_front))
+    chapter_sections: List[str] = []
+    chapter_infos: List[dict] = []
+    for path in CHAPTER_FILES:
+        section, info = _render_chapter(md, path)
+        chapter_sections.append(section)
+        chapter_infos.append(info)
+
+    def assemble(daftar_html: str) -> str:
+        return _assemble_html(
+            [cover, *front_sections, daftar_html, *chapter_sections]
+        )
+
+    out_path = Path(output_pdf).resolve()
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+
+    # Iterative two-pass build: the daftar pages themselves shift the page
+    # numbers they report, so render, measure, rebuild the daftar, and
+    # repeat until the daftar HTML converges (the entry set is stable, so
+    # this settles on the second iteration in practice).
+    daftar_html = ""
+    measurement = None
+    probe = out_path.with_suffix(".probe.pdf")
+    for attempt in range(4):
+        _render_pdf(assemble(daftar_html), probe)
+        measurement = _measure(probe, chapter_infos)
+        new_daftar = _build_daftar_front(measurement)
+        if new_daftar == daftar_html:
+            break
+        daftar_html = new_daftar
+    else:
+        probe.unlink(missing_ok=True)
+        raise RuntimeError("Daftar page numbers did not converge in 4 passes")
+    probe.unlink(missing_ok=True)
+
+    _render_pdf(assemble(daftar_html), out_path)
+    _stamp_page_numbers(out_path, measurement)
+
     size_kb = out_path.stat().st_size / 1024.0
-    print(f"[ReportPDF] Exported {output_pdf} ({size_kb:.1f} KB) using {os.path.basename(browser)}")
+    print(
+        f"[ReportPDF] Exported {output_pdf} ({size_kb:.1f} KB, "
+        f"front matter {measurement['front_count']} pages) using "
+        f"{os.path.basename(_find_browser())}"
+    )
     return str(out_path)
 
 

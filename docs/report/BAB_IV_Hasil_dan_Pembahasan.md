@@ -6,6 +6,8 @@ Korpus yang berhasil dikumpulkan oleh crawler multi-sumber terdiri dari **900 ar
 
 Tabel 4.1 menunjukkan sebaran dokumen berdasarkan portal sumber serta kategori perangkat.
 
+**Tabel 4.1** Sebaran Dokumen Berdasarkan Portal Sumber dan Kategori Gadget
+
 | Portal Sumber | Jumlah Artikel | Persentase | Kategori Gadget | Jumlah Artikel | Persentase |
 | :--- | :---: | :---: | :--- | :---: | :---: |
 | Jagat Review | 252 | 28,0% | Smartphone | 473 | 52,6% |
@@ -24,6 +26,8 @@ Setelah melalui tahap case folding, tokenisasi, penghapusan stopword, dan stemmi
 
 Tabel 4.2 menyajikan sepuluh istilah dasar dengan frekuensi kemunculan tertinggi di korpus terindeks.
 
+**Tabel 4.2** Sepuluh Istilah Dasar dengan Frekuensi Kemunculan Tertinggi
+
 | Peringkat | Istilah Dasar (Stemmed) | Frekuensi Total | Peringkat | Istilah Dasar (Stemmed) | Frekuensi Total |
 | :---: | :--- | :---: | :---: | :--- | :---: |
 | 1 | `layar` | 4.186 | 6 | `fitur` | 2.243 |
@@ -37,6 +41,8 @@ Tabel 4.2 menyajikan sepuluh istilah dasar dengan frekuensi kemunculan tertinggi
 ## 4.3 Pengujian Kueri Eksak vs Kueri Semantik
 
 Pengujian dilakukan terhadap 15 kueri uji yang mencakup 8 kueri teknis eksak (`q01`–`q08`) dan 7 kueri semantik berbasis niat (`q09`–`q15`). Tabel 4.3 merangkum performa per kueri antara Okapi BM25 dan Sentence-BERT.
+
+**Tabel 4.3** Performa Per Kueri Okapi BM25 dan Sentence-BERT pada 15 Kueri Uji
 
 | ID | Kueri Uji | Jenis | Rel | P@5 BM25 | P@5 S-BERT | AP BM25 | AP S-BERT |
 | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
@@ -61,6 +67,8 @@ Pengujian dilakukan terhadap 15 kueri uji yang mencakup 8 kueri teknis eksak (`q
 ## 4.4 Tabel Komparasi Evaluasi Kuantitatif
 
 Agregat makro kinerja kedua algoritma di seluruh 15 kueri uji terhadap 900 dokumen disajikan pada Tabel 4.4.
+
+**Tabel 4.4** Perbandingan Metrik Evaluasi Agregat Okapi BM25 dan Sentence-BERT
 
 | Metrik Evaluasi | Okapi BM25 | Sentence-BERT (`MiniLM-L12-v2`) |
 | :--- | :---: | :---: |
@@ -123,6 +131,8 @@ Hasil penyetelan Sentence-BERT memberikan temuan yang tegas: preprocessing Sastr
 
 Temuan utama eksperimen adalah **mode pencarian hibrida**: penggabungan skor kedua mesin melalui normalisasi *min-max* per mesin dan penjumlahan berbobot (`w_bm25 = 0,8`, kandidat 200 dokumen per mesin) mencapai **MAP 0,4961**, mengungguli Okapi BM25 murni (0,4647) maupun Sentence-BERT murni (0,2993). Mode ini membaik pada **11 dari 15 kueri**, robust terhadap pilihan hyperparameter (seluruh bobot 0,8 sampai 0,95 dan pool kandidat 50 sampai 400 dokumen tetap pada MAP 0,49 ke atas), sementara alternatif Reciprocal Rank Fusion (`k = 60`) kalah dengan MAP 0,4123. Tabel 4.5 merangkum hasil penyetelan, dan Tabel 4.6 menampilkan perubahan AP per kueri yang paling besar akibat fusion.
 
+**Tabel 4.5** Ringkasan Hasil Penyetelan Parameter dan Mode Fusion Hibrida
+
 | Konfigurasi | MAP | P@5 | P@10 |
 | :--- | :---: | :---: | :---: |
 | BM25 produksi (`k1 = 1,5`; `b = 0,75`) | 0,4647 | 0,7467 | 0,6600 |
@@ -131,6 +141,8 @@ Temuan utama eksperimen adalah **mode pencarian hibrida**: penggabungan skor ked
 | S-BERT dengan preprocessing Sastrawi penuh | 0,2066 | 0,4933 | 0,3800 |
 | Fusion `w_bm25 = 0,8` (pool 100) | 0,4921 | 0,7333 | 0,7000 |
 | **Fusion `w_bm25 = 0,8` (pool 200)** | **0,4961** | 0,7333 | 0,7067 |
+
+**Tabel 4.6** Perubahan Average Precision Per Kueri Akibat Mode Fusion
 
 | Kueri | AP BM25 | AP Fusion | Selisih |
 | :---: | :---: | :---: | :---: |
