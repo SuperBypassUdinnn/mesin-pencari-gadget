@@ -14,7 +14,7 @@ Berdasarkan latar belakang tersebut, proyek ini membangun sebuah mesin pencari v
 
 Berdasarkan latar belakang di atas, rumusan masalah dalam penelitian ini adalah sebagai berikut:
 
-1. Bagaimana merancang dan membangun crawler multi-sumber yang mengumpulkan, membersihkan, dan mengekstrak spesifikasi teknis dari minimal 300 artikel ulasan gadget berbahasa Indonesia dari portal teknologi populer (Jagat Review, Yangcanggih, Droidlime, Gadgetren, dan Hybrid)?
+1. Bagaimana merancang dan membangun *crawler* multi-sumber yang mengumpulkan, membersihkan, dan mengekstrak spesifikasi teknis dari minimal 300 artikel ulasan gadget berbahasa Indonesia dari portal teknologi populer (Jagat Review, Yangcanggih, Droidlime, Gadgetren, dan Hybrid)?
 2. Bagaimana mengimplementasikan dan membandingkan algoritma penelusuran leksikal Okapi BM25 dengan pendekatan semantik Sentence-BERT pada korpus terindeks berbahasa Indonesia?
 3. Bagaimana kinerja kuantitatif kedua algoritma tersebut ketika dievaluasi menggunakan metrik Precision@K, Recall@K, F1-Score, Mean Average Precision (MAP), dan latensi eksekusi pada kueri teknis eksak maupun kueri semantik?
 
@@ -26,8 +26,8 @@ Maksud dari penelitian ini adalah membangun prototipe sistem penelusuran informa
 
 Tujuan spesifik dari penelitian ini adalah:
 
-1. Mengumpulkan dan menyimpan korpus sebanyak 900 artikel ulasan gadget berbahasa Indonesia dari lima portal teknologi (Jagat Review, Yangcanggih, Droidlime, Gadgetren, dan Hybrid) ke dalam database SQLite dan arsip JSON terstruktur beserta ekstraksi spesifikasi teknis.
-2. Membangun pipeline prapemrosesan teks Bahasa Indonesia dengan PySastrawi dan struktur data Inverted Index untuk algoritma Okapi BM25 ($k_1 = 1{,}5$, $b = 0{,}75$).
+1. Mengumpulkan dan menyimpan korpus sebanyak 900 artikel ulasan gadget berbahasa Indonesia dari lima portal teknologi (Jagat Review, Yangcanggih, Droidlime, Gadgetren, dan Hybrid) ke dalam *database* SQLite dan arsip JSON terstruktur beserta ekstraksi spesifikasi teknis.
+2. Membangun *pipeline* prapemrosesan teks Bahasa Indonesia dengan PySastrawi dan struktur data Inverted Index untuk algoritma Okapi BM25 ($k_1 = 1{,}5$, $b = 0{,}75$).
 3. Mengimplementasikan pencarian semantik menggunakan model multibahasa Sentence-BERT (`paraphrase-multilingual-MiniLM-L12-v2`) dengan normalisasi L2 dan perhitungan Cosine Similarity berbasis NumPy.
 4. Mengevaluasi dan membandingkan performa kedua algoritma menggunakan metrik Precision@5, Precision@10, Recall@5, Recall@10, F1-Score, MAP, dan latensi terhadap 15 kueri uji berlabel ground truth serta menampilkannya dalam antarmuka web interaktif.
 
