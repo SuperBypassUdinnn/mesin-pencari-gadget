@@ -161,3 +161,4 @@ Diagram alur berikut menjelaskan mana tugas yang **BISA DIKERJAKAN LANGSUNG (PAR
 - [x] Masukkan grafik evaluasi dari `evaluation_results/charts/` ke Bab IV Laporan
 - [ ] Siapkan presentasi langsung 15 menit (presentasi + live demo + tanya jawab) pada pertemuan ke 15-16; perekaman video YouTube bersifat opsional sesuai klarifikasi berkas penugasan resmi (`docs/presentation/5_MINUTE_DEMO_SCRIPT.md`)
 - [x] Ekspor Laporan Akhir ke format PDF `Kelompok_4.pdf` untuk dikumpulkan ke e-learning
+- [x] Rebuild dokumen laporan ke format resmi TA FMIPA USK: PDF 42 halaman (Kata Pengantar dihapus, institusi `Program Studi Informatika / Departemen Informatika`, daftar isi/tabel/gambar lengkap, nomor halaman romawi/arab per bab) dan DOCX baru dengan persamaan Word native via GenOffice (`crawler/build_report_docx.py`), plus baris Sumber di bawah seluruh tabel/gambar dan caption Tabel 3.1/5.1 (Issue #7, 4 Des 2026)

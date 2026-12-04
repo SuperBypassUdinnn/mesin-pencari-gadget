@@ -45,7 +45,6 @@ CHAPTER_FILES = [
 ]
 IDENTITY_FILE = REPORT_DIR / "00_Halaman_Judul_dan_Pengesahan.md"
 ABSTRACT_FILE = REPORT_DIR / "01_Abstrak_dan_Abstract.md"
-FOREWORD_FILE = REPORT_DIR / "02_Kata_Pengantar.md"
 LOGO_FILE = REPORT_DIR / "assets" / "usk-logo-black-white.png"
 OUTPUT_PDF = REPORT_DIR / "Kelompok_4.pdf"
 
@@ -241,7 +240,15 @@ def _embed_local_images(
         counter["index"] += 1
         label = f"Gambar {figure_prefix}.{counter['index']}"
         labels.append((label, caption))
-        cap_html = f"<figcaption><b>{label}</b> {html.escape(caption)}</figcaption>"
+        sumber = (
+            "Sumber: Dokumentasi tim Kelompok 4 (2026)"
+            if "/screenshots/" in src.replace("\\", "/")
+            else "Sumber: Hasil pengolahan data penelitian tim Kelompok 4 (2026)"
+        )
+        cap_html = (
+            f"<figcaption><b>{label}</b> {html.escape(caption)}</figcaption>"
+            f'<div class="figure-sumber">{sumber}</div>'
+        )
         return (
             f'<figure class="report-figure">'
             f'<img {before}src="data:image/png;base64,{encoded}"{after}/>'
@@ -252,12 +259,21 @@ def _embed_local_images(
 
 
 def _table_captions(raw_md: str) -> List[Tuple[str, str]]:
-    """Collect ordered ``Tabel <n>.<m> <title>`` caption lines from a chapter."""
+    """Collect ordered ``Tabel <n>.<m> <title>`` caption lines from a chapter.
+
+    Captions are authored as a bold label paragraph (``**Tabel 4.1** ...``).
+    Plain prose sentences that merely start with a label ("Tabel 4.1
+    menunjukkan ...") are not captions and are skipped.
+    """
     captions = []
     for line in raw_md.splitlines():
-        match = re.match(r"^Tabel\s+(\d+\.\d+)\s+(.+?)\s*$", line.strip())
-        if match:
-            captions.append((f"Tabel {match.group(1)}", match.group(2)))
+        stripped = line.strip()
+        match = re.match(r"^(?:\*\*)?Tabel\s+(\d+\.\d+)(?:\*\*)?\s+(.+?)\s*$", stripped)
+        if not match:
+            continue
+        if not stripped.startswith("**") and not match.group(2)[:1].isupper():
+            continue
+        captions.append((f"Tabel {match.group(1)}", match.group(2)))
     return captions
 
 
@@ -294,6 +310,13 @@ def _render_chapter(md: MarkdownIt, path: Path) -> Tuple[str, dict]:
             rendered = pattern.sub(replacement, rendered, count=1)
             table_entries.append((table_label, title))
 
+    # Sumber line below every table (coursework DoD).
+    rendered = rendered.replace(
+        "</table>",
+        "</table><p class=\"sumber\">Sumber: Hasil pengolahan data penelitian "
+        "tim Kelompok 4 (2026)</p>",
+    )
+
     # Chapter heading block: drop the markdown h1, prepend the centred
     # two-line chapter label.
     rendered = re.sub(r"^<h1>[^<]*</h1>\s*", "", rendered, count=1)
@@ -313,11 +336,12 @@ def _render_chapter(md: MarkdownIt, path: Path) -> Tuple[str, dict]:
 
     info = {
         "label": label_main,
+        "sub": label_sub,
         "headings": heading_entries,
         "tables": table_entries,
         "figures": figure_entries,
     }
-    spacing = " single-space" if path.name == "Daftar_Pustaka.md" else ""
+    spacing = " single-space pustaka" if path.name == "Daftar_Pustaka.md" else ""
     return f'<section class="chapter{spacing} page-break">{rendered}</section>', info
 
 
@@ -344,10 +368,11 @@ def _render_cover(identity: Dict[str, object]) -> str:
   {member_blocks}
   <p class="cover-logo"><img src="data:image/png;base64,{logo_b64}" alt="Logo USK"/></p>
   <p class="cover-inst">PROGRAM STUDI INFORMATIKA<br/>
-  JURUSAN ILMU KOMPUTER<br/>
-  FAKULTAS MATEMATIKA DAN ILMU PENGETAHUAN ALAM<br/>
+  DEPARTEMEN INFORMATIKA<br/>
+  FAKULTAS MATEMATIKA DAN ILMU<br/>
+  PENGETAHUAN ALAM<br/>
   UNIVERSITAS SYIAH KUALA, BANDA ACEH<br/>
-  2026</p>
+  DESEMBER 2026</p>
 </section>"""
 
 
@@ -362,27 +387,28 @@ def _render_abstract_pages(md_front: MarkdownIt) -> List[str]:
     en_text = sub_parts[1].strip() if len(sub_parts) > 1 else ""
 
     pages = []
-    for heading, text in (("ABSTRAK", id_text), ("ABSTRACT", en_text)):
+    for heading, text, extra_class in (
+        ("ABSTRAK", id_text, ""),
+        ("ABSTRACT", en_text, " abstract-en"),
+    ):
         body = md_front.render(_preprocess_math(text))
-        body = re.sub(r"\s*Kata kunci:", " <i>Kata kunci:</i>", body, count=1)
-        body = re.sub(r"\s*Keywords:", " <i>Keywords:</i>", body, count=1)
+        # Kata kunci / Keywords: the whole line is italic per Lampiran 11.
+        body = re.sub(
+            r"<p>\s*(Kata kunci:[^<]*)</p>", r"<p><i>\1</i></p>", body, count=1
+        )
+        body = re.sub(
+            r"<p>\s*(Keywords:[^<]*)</p>", r"<p><i>\1</i></p>", body, count=1
+        )
         pages.append(
-            f'<section class="front-section single-space page-break">'
+            f'<section class="front-section single-space page-break{extra_class}">'
             f'<h2 class="front-heading">{heading}</h2>{body}</section>'
         )
     return pages
 
 
-def _render_foreword(md_front: MarkdownIt) -> str:
-    """Render the KATA PENGANTAR page from 02_Kata_Pengantar.md."""
-    body = md_front.render(_preprocess_math(FOREWORD_FILE.read_text(encoding="utf-8")))
-    return (
-        f'<section class="front-section page-break">'
-        f'<h2 class="front-heading">KATA PENGANTAR</h2>{body}</section>'
-    )
-
-
-def _daftar_section(title: str, entries: List[Tuple[str, str, int]]) -> str:
+def _daftar_section(
+    title: str, entries: List[Tuple[str, str, int]], page_header: bool = False
+) -> str:
     """Render one daftar page with dot leaders and right-aligned numbers."""
     rows = []
     for label, page, level in entries:
@@ -393,9 +419,10 @@ def _daftar_section(title: str, entries: List[Tuple[str, str, int]]) -> str:
             f'<span class="toc-page">{html.escape(str(page))}</span></div>'
         )
     body = "".join(rows)
+    header = '<div class="toc-head">Halaman</div>' if page_header else ""
     return (
         f'<section class="front-section single-space page-break">'
-        f'<h2 class="front-heading">{title}</h2>{body}</section>'
+        f'<h2 class="front-heading">{title}</h2>{header}{body}</section>'
     )
 
 
@@ -440,7 +467,13 @@ def _measure(pdf_path: Path, chapter_infos: List[dict]) -> dict:
     front_pages: Dict[str, int] = {}
     for index, lines in enumerate(stripped[1:front_count], start=2):
         for line in lines:
-            if line in ("ABSTRAK", "ABSTRACT", "KATA PENGANTAR"):
+            if line in (
+                "ABSTRAK",
+                "ABSTRACT",
+                "DAFTAR ISI",
+                "DAFTAR TABEL",
+                "DAFTAR GAMBAR",
+            ):
                 front_pages.setdefault(line, index)
 
     chapter_starts: Dict[str, int] = {}
@@ -452,21 +485,35 @@ def _measure(pdf_path: Path, chapter_infos: List[dict]) -> dict:
             ):
                 chapter_starts.setdefault(line, index)
 
+    # Caption titles let us tell a real caption apart from a prose sentence
+    # that merely opens with the same label ("Tabel 4.1 menunjukkan ...").
+    caption_prefixes: Dict[str, str] = {}
+    for info in chapter_infos:
+        for label, title in [*info["tables"], *info["figures"]]:
+            caption_prefixes[label] = " ".join(title.split())[:24]
+
     heading_pages: Dict[str, int] = {}
     table_pages: Dict[str, int] = {}
+    figure_pages: Dict[str, int] = {}
     for index, lines in enumerate(stripped[body_first - 1 :], start=body_first):
         for line in lines:
             heading_match = re.match(r"^(\d+\.\d+)\s+\S", line)
             if heading_match and heading_match.group(1) not in heading_pages:
                 heading_pages[heading_match.group(1)] = index
-            table_match = re.match(r"^(Tabel\s+\d+\.\d+)\b", line)
-            if table_match and table_match.group(1) not in table_pages:
-                table_pages[table_match.group(1)] = index
-
-    images = subprocess.run(
-        ["pdfimages", "-list", str(pdf_path)], capture_output=True, text=True, check=True
-    ).stdout.splitlines()[2:]
-    figure_pages = [int(row.split()[0]) for row in images if row.strip()]
+            caption_match = re.match(
+                r"^(Tabel\s+\d+\.\d+|Gambar\s+\d+\.\d+)\s+(.*)$", line
+            )
+            if not caption_match:
+                continue
+            label = caption_match.group(1)
+            rest = " ".join(caption_match.group(2).split())
+            prefix = caption_prefixes.get(label)
+            if not prefix or not rest.startswith(prefix):
+                continue
+            if label.startswith("Tabel"):
+                table_pages.setdefault(label, index)
+            else:
+                figure_pages.setdefault(label, index)
 
     return {
         "front_count": front_count,
@@ -546,7 +593,14 @@ def _stamp_page_numbers(pdf_path: Path, measurement: dict) -> None:
     overlay_reader = PdfReader(buffer)
     for index, page in enumerate(writer.pages):
         page.merge_page(overlay_reader.pages[index])
+        # merge_page writes the combined content stream uncompressed.
+        page.compress_content_streams()
         page.mediabox = RectangleObject([0, 0, page_width, page_height])
+
+    # merge_page also duplicates resources for every merged page; drop the
+    # identical copies and the now-unreferenced originals so the stamped
+    # file stays close to the raw Chromium export size.
+    writer.compress_identical_objects(remove_duplicates=True, remove_unreferenced=True)
 
     with open(pdf_path, "wb") as handle:
         writer.write(handle)
@@ -573,7 +627,7 @@ CSS = """
   .cover p { text-align: center; text-indent: 0; }
   .cover-title {
     font-size: 18pt; font-weight: bold; text-transform: uppercase;
-    margin: 18pt 0 0 0; line-height: 1.3;
+    margin: 42pt 0 0 0; line-height: 1.3;
   }
   .cover-kind { font-size: 16pt; font-weight: bold; margin-top: 22pt; }
   .cover-purpose { font-size: 12pt; margin-top: 16pt; }
@@ -606,6 +660,12 @@ CSS = """
     text-align: justify; margin: 0 0 8pt 0; text-indent: 1cm;
   }
   .single-space p, .single-space li { line-height: 1.15; }
+  /* Lampiran 11: the English abstract body is set in italics. */
+  .abstract-en p { font-style: italic; }
+  /* Daftar Pustaka: APA hanging indent, first line flush left. */
+  .chapter.pustaka p, .chapter.pustaka li {
+    text-indent: -1cm; margin-left: 1cm; text-align: left;
+  }
   .front-section p { text-indent: 0; }
   ul, ol { margin: 6pt 0 10pt 0; padding-left: 20pt; }
   li { text-align: justify; margin-bottom: 4pt; }
@@ -620,7 +680,7 @@ CSS = """
   th, td { border: 1px solid #374151; padding: 4pt 6pt; vertical-align: top; text-align: left; }
   th { background-color: #e5e7eb; font-weight: bold; text-align: center; }
   tr { break-inside: avoid; page-break-inside: avoid; }
-  .table-caption {
+  .table-caption, .chapter p.table-caption {
     text-indent: 0; text-align: center; font-size: 11pt;
     margin: 10pt 0 4pt 0; page-break-after: avoid;
   }
@@ -628,6 +688,10 @@ CSS = """
     text-align: center; margin: 10pt 0; padding: 6pt 10pt; font-style: italic;
   }
   .inline-math { font-style: italic; }
+  .sumber, .chapter p.sumber, .figure-sumber {
+    text-indent: 0; text-align: left; font-size: 10pt;
+    margin: 2pt 0 12pt 0;
+  }
   figure.report-figure {
     margin: 12pt 0 14pt 0; text-align: center;
     break-inside: avoid; page-break-inside: avoid;
@@ -638,8 +702,11 @@ CSS = """
   }
 
   .toc-row { display: flex; align-items: baseline; margin-bottom: 3pt; }
-  .toc-row.lv1 { margin-left: 0; font-weight: bold; }
-  .toc-row.lv2 { margin-left: 0.75cm; }
+  .toc-head {
+    text-align: right; font-size: 12pt; margin: 0 0 4pt 0;
+  }
+  .toc-row.lv2 { margin-left: 0; font-weight: bold; }
+  .toc-row.lv1 { margin-left: 0.75cm; font-weight: normal; }
   .toc-label { white-space: nowrap; }
   .toc-dots {
     flex: 1; border-bottom: 1.5px dotted #000; margin: 0 4pt; min-width: 24pt;
@@ -693,22 +760,32 @@ def _render_pdf(html_text: str, out_path: Path) -> None:
 def _build_daftar_front(measurement: dict) -> str:
     """Build the DAFTAR ISI / TABEL / GAMBAR sections from the measurement."""
     front_pages = measurement["front_pages"]
+
+    def roman_page(key: str) -> str:
+        page = front_pages.get(key)
+        return _roman(page) if page else "-"
+
     isi: List[Tuple[str, str, int]] = [
-        ("ABSTRAK", _roman(front_pages.get("ABSTRAK", 2)), 0),
-        ("ABSTRACT", _roman(front_pages.get("ABSTRACT", 3)), 0),
-        ("KATA PENGANTAR", _roman(front_pages.get("KATA PENGANTAR", 4)), 0),
+        ("Halaman Judul", "i", 0),
+        ("Abstrak", roman_page("ABSTRAK"), 0),
+        ("Abstract", roman_page("ABSTRACT"), 0),
+        ("Daftar Isi", roman_page("DAFTAR ISI"), 0),
+        ("Daftar Tabel", roman_page("DAFTAR TABEL"), 0),
+        ("Daftar Gambar", roman_page("DAFTAR GAMBAR"), 0),
     ]
     body_offset = measurement["front_count"]
     for info in measurement["chapter_infos"]:
         start = measurement["chapter_starts"].get(info["label"])
         label = info["label"]
-        isi.append((label, str(start - body_offset) if start else "0", 0))
-        if label.startswith("BAB"):
+        if label.startswith("BAB") and info.get("sub"):
+            label = f"{label} {info['sub']}"
+        isi.append((label, str(start - body_offset) if start else "-", 2))
+        if info["label"].startswith("BAB"):
             for heading, _ in info["headings"]:
                 number = heading.split()[0]
                 page = measurement["heading_pages"].get(number)
-                isi.append((heading, str(page - body_offset) if page else "0", 1))
-    daftar_isi = _daftar_section("DAFTAR ISI", isi)
+                isi.append((heading, str(page - body_offset) if page else "-", 1))
+    daftar_isi = _daftar_section("DAFTAR ISI", isi, page_header=True)
 
     daftar_tabel_entries = [
         (label, str(measurement["table_pages"].get(label, 0) - body_offset), 0)
@@ -719,19 +796,10 @@ def _build_daftar_front(measurement: dict) -> str:
 
     figure_entries: List[Tuple[str, str, int]] = []
     for info in measurement["chapter_infos"]:
-        for fig_index, (label, _) in enumerate(info["figures"]):
-            global_index = sum(
-                len(other["figures"])
-                for other in measurement["chapter_infos"]
-                [: measurement["chapter_infos"].index(info)]
-            ) + fig_index
-            page = (
-                measurement["figure_pages"][global_index]
-                if global_index < len(measurement["figure_pages"])
-                else 0
-            )
+        for label, _ in info["figures"]:
+            page = measurement["figure_pages"].get(label)
             figure_entries.append(
-                (label, str(page - body_offset if page else 0), 0)
+                (label, str(page - body_offset) if page else "-", 0)
             )
     daftar_gambar = _daftar_section("DAFTAR GAMBAR", figure_entries)
     return daftar_isi + daftar_tabel + daftar_gambar
@@ -744,7 +812,6 @@ def build_pdf(output_pdf: str = "docs/report/Kelompok_4.pdf") -> str:
 
     cover = _render_cover(identity)
     front_sections = _render_abstract_pages(md_front)
-    front_sections.append(_render_foreword(md_front))
     chapter_sections: List[str] = []
     chapter_infos: List[dict] = []
     for path in CHAPTER_FILES:

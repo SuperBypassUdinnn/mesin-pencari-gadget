@@ -18,6 +18,8 @@ Berdasarkan latar belakang di atas, rumusan masalah dalam penelitian ini adalah 
 2. Bagaimana mengimplementasikan dan membandingkan algoritma penelusuran leksikal Okapi BM25 dengan pendekatan semantik Sentence-BERT pada korpus terindeks berbahasa Indonesia?
 3. Bagaimana kinerja kuantitatif kedua algoritma tersebut ketika dievaluasi menggunakan metrik Precision@K, Recall@K, F1-Score, Mean Average Precision (MAP), dan latensi eksekusi pada kueri teknis eksak maupun kueri semantik?
 
+Ketiga rumusan masalah tersebut menjadi kerangka acuan bagi seluruh tahapan pengembangan sistem, mulai dari pengumpulan korpus, pembangunan indeks, hingga evaluasi kuantitatif kedua algoritma penelusuran.
+
 ## 1.3 Maksud dan Tujuan
 
 Maksud dari penelitian ini adalah membangun prototipe sistem penelusuran informasi vertikal untuk ulasan dan spesifikasi gadget yang membantu pengguna menemukan informasi gadget yang relevan secara cepat, terstruktur, dan akurat.
@@ -36,3 +38,5 @@ Manfaat dari penelitian ini adalah sebagai berikut:
 1. Bagi pengguna umum dan calon pembeli gadget, sistem ini mempermudah pencarian serta perbandingan ulasan dan spesifikasi teknis dari berbagai portal teknologi tepercaya dalam satu antarmuka terpadu.
 2. Bagi mahasiswa dan peneliti bidang Information Retrieval, proyek ini menyediakan korpus terkurasi berisi 900 artikel ulasan gadget berbahasa Indonesia lengkap dengan ground truth 15 kueri uji sebagai bahan eksperimen lanjutan.
 3. Bagi pengembang sistem, penelitian ini menyajikan implementasi nyata arsitektur dual-engine retrieval (leksikal dan semantik) yang siap dijalankan secara terkontainerisasi dengan Docker Compose.
+
+Dengan cakupan manfaat tersebut, sistem diharapkan memberikan nilai praktis bagi pengguna akhir sekaligus menjadi referensi pengembangan mesin pencari vertikal serupa pada domain bahasa Indonesia.

@@ -40,7 +40,7 @@ Tabel 4.2 menyajikan sepuluh istilah dasar dengan frekuensi kemunculan tertinggi
 
 ## 4.3 Pengujian Kueri Eksak vs Kueri Semantik
 
-Pengujian dilakukan terhadap 15 kueri uji yang mencakup 8 kueri teknis eksak (`q01`–`q08`) dan 7 kueri semantik berbasis niat (`q09`–`q15`). Tabel 4.3 merangkum performa per kueri antara Okapi BM25 dan Sentence-BERT.
+Pengujian dilakukan terhadap 15 kueri uji yang mencakup 8 kueri teknis eksak (`q01`–`q08`) dan 7 kueri semantik berbasis niat (`q09`–`q15`). Pemisahan jenis kueri ini disusun agar perbedaan karakteristik penelusuran leksikal dan semantik terukur secara adil pada tingkat kesulitan yang setara, mulai dari kueri spesifikasi pendek hingga kueri niat panjang dengan struktur bahasa natural. Tabel 4.3 merangkum performa per kueri antara Okapi BM25 dan Sentence-BERT.
 
 **Tabel 4.3** Performa Per Kueri Okapi BM25 dan Sentence-BERT pada 15 Kueri Uji
 
