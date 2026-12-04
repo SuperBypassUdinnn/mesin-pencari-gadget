@@ -41,6 +41,8 @@ Setiap artikel melalui pembersihan DOM HTML (penghapusan skrip, widget berbagi, 
 
 Seluruh dokumen hasil crawling disimpan ke dalam file JSON terpadu (`data/raw/documents.json`) dan database relasional SQLite (`data/gadget.db`) pada tabel `documents` dengan indeks pada kolom `source` dan `category`. Struktur kolom tabel `documents` adalah sebagai berikut:
 
+**Tabel 3.1** Skema Tabel documents pada SQLite
+
 | Kolom | Tipe Data | Keterangan |
 | :--- | :--- | :--- |
 | `id` | `TEXT PRIMARY KEY` | Identifikasi unik dokumen (`<sumber>_<nomor_urut>`, misalnya `jagatreview_0001`). |
@@ -51,6 +53,8 @@ Seluruh dokumen hasil crawling disimpan ke dalam file JSON terpadu (`data/raw/do
 | `date` | `TEXT` | Tanggal publikasi artikel dalam format ISO `YYYY-MM-DD`. |
 | `specs_json` | `TEXT` | Objek JSON berisi spesifikasi teknis terekstrak untuk ditampilkan sebagai chip dan modal detail. |
 | `content` | `TEXT NOT NULL` | Teks ulasan bersih berbahasa Indonesia beserta ringkasan spesifikasi utama. |
+
+Setiap baris tabel `documents` merepresentasikan satu artikel ulasan gadget yang telah melalui tahap pembersihan DOM dan validasi topik. Kolom `source` dan `category` dimanfaatkan untuk pemfilteran hasil pada antarmuka pencarian, sementara kolom `specs_json` menyimpan spesifikasi teknis terstruktur hasil ekstraksi otomatis yang ditampilkan pada modal detail dokumen. Skema tunggal tanpa normalisasi relasional dipilih karena korpus bersifat statis pasca-crawling sehingga kebutuhan transaksi antartabel tidak ada, dan pembacaan seluruh korpus ke memori saat pembangunan indeks cukup dilakukan melalui satu kueri `SELECT`.
 
 ## 3.5 Ground Truth Labeling
 
@@ -63,7 +67,7 @@ Penentuan relevansi biner pada `data/ground_truth/relevance_judgments.json` meng
 
 ## 3.6 Prosedur Evaluasi
 
-Evaluasi dilakukan dengan menjalankan `python3 -m backend.app.engine.evaluator` di dalam lingkungan container Linux Docker terhadap indeks penuh 900 dokumen dan model asli `paraphrase-multilingual-MiniLM-L12-v2`. Untuk setiap kueri uji, sistem mencatat sepuluh dokumen peringkat teratas beserta waktu eksekusi (`time.perf_counter()`), lalu menghitung metrik Precision@5, Precision@10, Recall@5, Recall@10, F1@5, F1@10, Average Precision (AP), serta agregat makro MAP dan rata-rata latensi. Selain rata-rata latensi total, dicatat pula rata-rata latensi steady-state (`q02`–`q15`) guna memisahkan biaya inisialisasi awal model (cold-start loading pada kueri pertama) dari kecepatan inferensi murni per kueri.
+Evaluasi dilakukan dengan menjalankan `python3 -m backend.app.engine.evaluator` di dalam lingkungan container Linux Docker terhadap indeks penuh 900 dokumen dan model asli `paraphrase-multilingual-MiniLM-L12-v2`. Untuk setiap kueri uji, sistem mencatat sepuluh dokumen peringkat teratas beserta waktu eksekusi (`time.perf_counter()`), lalu menghitung metrik Precision@5, Precision@10, Recall@5, Recall@10, F1@5, F1@10, Average Precision (AP), serta agregat makro MAP dan rata-rata latensi. Selain rata-rata latensi total, dicatat pula rata-rata latensi steady-state (`q02`–`q15`) guna memisahkan biaya inisialisasi awal model (cold-start loading pada kueri pertama) dari kecepatan inferensi murni per kueri. Seluruh metrik diekspor ke `evaluation_results/metrics_summary.json` dan `evaluation_results/per_query_benchmark.csv` sehingga setiap angka pada Bab IV dapat direproduksi ulang dengan menjalankan evaluator yang sama terhadap ground truth yang telah dianotasi.
 
 ## 3.7 Justifikasi Pemilihan Algoritma Retrieval
 

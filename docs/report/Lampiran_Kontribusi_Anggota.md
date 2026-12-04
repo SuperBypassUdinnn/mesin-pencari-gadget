@@ -2,7 +2,7 @@
 
 Tabel berikut mencantumkan kontribusi masing-masing anggota tim Kelompok 4 dalam pengerjaan proyek akhir mata kuliah Penelusuran Informasi, sesuai dengan instruksi tugas dosen poin 8. Persentase menunjukkan besarnya kontribusi masing-masing anggota terhadap seluruh pekerjaan kelompok.
 
-## Tabel Kontribusi Anggota
+**Tabel 5.1** Matriks Kontribusi Anggota Tim
 
 | No | Nama Anggota | Peran Utama | Kontribusi yang Dilakukan | Persentase |
 | :--- | :--- | :--- | :--- | :---: |

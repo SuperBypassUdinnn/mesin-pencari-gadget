@@ -93,7 +93,8 @@ REQUIRED_DOCUMENTS = {
     os.path.join(REPORT_DIR, "Lampiran_Kontribusi_Anggota.md"): [
         "Lampiran",
         "Kontribusi Anggota",
-        "Tabel Kontribusi",
+        "Tabel 5.1",
+        "Matriks Kontribusi",
         "Member 1",
         "Member 2",
         "Member 3",
