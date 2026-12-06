@@ -384,7 +384,7 @@ def _render_cover(identity: Dict[str, object]) -> str:
   FAKULTAS MATEMATIKA DAN ILMU<br/>
   PENGETAHUAN ALAM<br/>
   UNIVERSITAS SYIAH KUALA, BANDA ACEH<br/>
-  DESEMBER 2026</p>
+  DESEMBER, 2026</p>
 </section>"""
 
 
@@ -935,7 +935,7 @@ CSS = """
     break-inside: auto; page-break-inside: auto;
   }
   figure.report-figure.fit img {
-    display: block; height: auto;
+    display: block; height: auto; margin: 0 auto;
   }
   figure.report-figure figcaption {
     font-size: 11pt; margin-top: 5pt; text-align: center; text-indent: 0;

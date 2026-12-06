@@ -197,7 +197,7 @@ def _cover_html(identity: Dict[str, object]) -> str:
         "FAKULTAS MATEMATIKA DAN ILMU",
         "PENGETAHUAN ALAM",
         "UNIVERSITAS SYIAH KUALA, BANDA ACEH",
-        "DESEMBER 2026",
+        "DESEMBER, 2026",
     ):
         parts.append(f"<p>{line}</p>")
     return "".join(parts)
