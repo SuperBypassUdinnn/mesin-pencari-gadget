@@ -22,6 +22,7 @@ Build phases (see ``build_docx``):
 
 from __future__ import annotations
 
+import base64
 import json
 import re
 import shutil
@@ -39,10 +40,16 @@ from crawler.build_report_pdf import (
     ABSTRACT_FILE,
     CHAPTER_FILES,
     CHAPTER_LABELS,
+    CONTENT_HEIGHT_PT,
     LOGO_FILE,
+    PAGE_BOTTOM_PT,
     REPORT_DIR,
+    TEXT_WIDTH_PT,
+    _page_ink_bottom_pt,
     _parse_identity,
+    _plan_figure_split,
     _roman,
+    _slice_image,
     _table_captions,
 )
 
@@ -56,6 +63,11 @@ TEXT_WIDTH_TWIPS = 7937
 # Figure display box: full text width (14 cm) and a safe page height.
 FIG_MAX_WIDTH_PX = 529
 FIG_MAX_HEIGHT_PX = 680
+# Full text width at 96 dpi; DOCX renderers round coarser than Chromium,
+# so sliced parts carry a wider safety guard.
+TEXT_WIDTH_DISPLAY_PX = 529
+SPLIT_SAFETY_DOCX_PT = 26.0
+SPLIT_MIN_FIRST_DOCX_PT = 100.0
 # Cover logo width: the template's 3.5 cm at 96 dpi.
 LOGO_WIDTH_PX = 132
 
@@ -272,7 +284,10 @@ def _collect_chapters() -> List[Tuple[str, dict]]:
     return chapters
 
 
-def _daftar_entries(measurement: Optional[dict]) -> Dict[str, list]:
+def _daftar_entries(
+    measurement: Optional[dict],
+    part_counts: Optional[Dict[str, int]] = None,
+) -> Dict[str, list]:
     """Build the daftar isi/tabel/gambar entry lists for the HTML."""
     chapter_infos = [info for _, info in _collect_chapters()]
     if measurement is None:
@@ -328,11 +343,16 @@ def _daftar_entries(measurement: Optional[dict]) -> Dict[str, list]:
         for info in chapter_infos
         for label, title in info["tables"]
     ]
-    gambar = [
-        (f"{label} {alt}", body_page(measurement["figure_pages"].get(label)), 0)
-        for info in chapter_infos
-        for label, _, alt in info["figures"]
-    ]
+    counts = part_counts or {}
+    gambar = []
+    for info in chapter_infos:
+        for label, _, alt in info["figures"]:
+            page = measurement["figure_pages"].get(label)
+            if page:
+                # The caption sits under the LAST slice; the daftar points
+                # to the page where the figure starts.
+                page = page - max(counts.get(label, 1) - 1, 0)
+            gambar.append((f"{label} {alt}", body_page(page), 0))
     return {"isi": isi, "bab": bab, "tabel": tabel, "gambar": gambar}
 
 
@@ -340,10 +360,13 @@ def _roman_or_dash(page: Optional[int]) -> str:
     return _roman(page) if page else "-"
 
 
-def _assemble_html(measurement: Optional[dict]) -> Tuple[str, Dict[str, list]]:
+def _assemble_html(
+    measurement: Optional[dict],
+    part_counts: Optional[Dict[str, int]] = None,
+) -> Tuple[str, Dict[str, list]]:
     """Assemble the full restricted-HTML document for ``genoffice create``."""
     identity = _parse_identity()
-    entries = _daftar_entries(measurement)
+    entries = _daftar_entries(measurement, part_counts)
 
     isi_html, isi_styled = _daftar_html(
         "DAFTAR ISI", entries["isi"] + entries["bab"], page_header=True
@@ -802,6 +825,17 @@ def _phase_styles(docx_path: Path, styled: Dict[str, list]) -> None:
     _apply(_classify_blocks(items, styled), docx_path, "apply-styles")
 
 
+def _plan_figure_parts(
+    width_px: int, height_px: int, remaining_pt: float
+) -> Optional[Tuple[str, object]]:
+    """Plan how to place a DOCX figure that does not fit the remaining
+    space: ("rows", boundaries) slices the source PNG so part 1 fills the
+    remaining space and the rest fill whole pages; ("fit", fraction)
+    scales the whole picture down when it is only barely over.
+    """
+    return _plan_figure_split(width_px, height_px, remaining_pt, SPLIT_SAFETY_DOCX_PT)
+
+
 def _phase_sections(docx_path: Path) -> None:
     items = _read_items(docx_path)
     abstrak_idx = next(
@@ -869,9 +903,11 @@ def _phase_sections(docx_path: Path) -> None:
                 header_footer("footer", "{PAGE}", section),
             ]
         else:
+            # Course-owner decision: Arabic numbers bottom centre on every
+            # body page (the PEDOMAN top-right default is overridden).
             ops += [
-                header_footer("header", "{PAGE}", section),
-                header_footer("footer", "", section),
+                header_footer("header", "", section),
+                header_footer("footer", "{PAGE}", section),
                 header_footer("header", "", section, "first"),
                 header_footer("footer", "{PAGE}", section, "first"),
             ]
@@ -887,7 +923,117 @@ def _figure_assets() -> Dict[Tuple[str, int], Tuple[str, str, str]]:
     return assets
 
 
-def _phase_figures(docx_path: Path) -> None:
+def _anchor_remaining_pt(
+    measure_pdf: Path, caption_page: int, label: str
+) -> Optional[float]:
+    """Space left on the page where a figure's anchor text ends, in points.
+
+    Locates the caption line (the last "Gambar <label>" occurrence on the
+    caption page), then measures the lowest text above it on that page; a
+    caption that sits at the very top of its page means the picture was
+    pushed and the anchor text lives on the previous page. The picture
+    itself contributes no text, so this measures the prose position
+    without the self-reference an ink scan would suffer.
+    """
+    out = subprocess.run(
+        ["pdftotext", "-bbox", str(measure_pdf), "-"],
+        capture_output=True, text=True, check=True,
+    ).stdout
+    pages: Dict[int, List[Tuple[float, float, str]]] = {}
+    page_no = 0
+    token = re.compile(
+        r'<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" '
+        r'yMax="([\d.]+)">([^<]*)</word>|<page'
+    )
+    for match in token.finditer(out):
+        if match.group(1) is None:
+            page_no += 1
+            continue
+        pages.setdefault(page_no, []).append(
+            (float(match.group(2)), float(match.group(4)), match.group(5))
+        )
+    # Only content-area words count: the footer page number sits below
+    # the bottom margin and would poison the anchor measurement.
+    content_bottom = 841.89 - PAGE_BOTTOM_PT
+
+    def content_words(page: int) -> List[Tuple[float, float, str]]:
+        return [
+            (ymin, ymax, word)
+            for ymin, ymax, word in pages.get(page, [])
+            if ymax <= content_bottom + 2
+        ]
+
+    words = content_words(caption_page)
+    label_head, label_tail = label.split()[0], label.split()[1]
+    caption_top = None
+    for index in range(len(words) - 1, -1, -1):
+        ymin, _ymax, word = words[index]
+        if word == label_head and index + 1 < len(words) and words[index + 1][2] == label_tail:
+            caption_top = ymin
+            break
+    if caption_top is None:
+        return None
+    anchor_bottom = max(
+        (ymax for ymin, ymax, _word in words if ymax < caption_top - 1),
+        default=0.0,
+    )
+    if anchor_bottom <= 1.0:
+        # The caption opens its page: the picture was pushed and the
+        # anchor text ends on the previous page.
+        previous = content_words(caption_page - 1)
+        anchor_bottom = max((ymax for _ymin, ymax, _w in previous), default=0.0)
+    return content_bottom - anchor_bottom
+
+
+def _decide_figure_plan(
+    label: str,
+    src: str,
+    parts: int,
+    measurement: Optional[dict],
+    current_plans: Dict[str, Tuple[str, object]],
+) -> Optional[Tuple[str, object]]:
+    """Decide the placement plan for one figure from the previous render.
+
+    Returns ``("rows", boundaries)`` to slice the source PNG (part 1
+    fills the anchor page, the rest fill whole pages), ``("fit",
+    fraction)`` to scale the whole picture down, or ``None`` for the
+    default capped single picture. Only figures taller than one content
+    page are ever planned, and only once a measurement exists. The plan
+    is idempotent: the anchor text position does not depend on the
+    figure's own slices.
+    """
+    resolved = REPORT_DIR / src
+    size = _png_size(resolved)
+    if not size:
+        return None
+    width_px, height_px = size
+    scaled_pt = TEXT_WIDTH_PT * height_px / width_px
+    if scaled_pt <= CONTENT_HEIGHT_PT:
+        return None
+    if measurement is None:
+        return None
+    measure_pdf = WORK_DIR / "measure.pdf"
+    if not measure_pdf.is_file():
+        return None
+    caption_page = measurement["figure_pages"].get(label)
+    if not caption_page:
+        return None
+    remaining = _anchor_remaining_pt(measure_pdf, caption_page, label)
+    if remaining is None:
+        return current_plans.get(label)
+    return _plan_figure_split(width_px, height_px, remaining, SPLIT_SAFETY_DOCX_PT)
+
+
+def _phase_figures(
+    docx_path: Path,
+    measurement: Optional[dict] = None,
+    plans: Optional[Dict[str, Tuple[str, object]]] = None,
+    part_counts: Optional[Dict[str, int]] = None,
+) -> Dict[str, int]:
+    """Insert every figure, returning the per-figure part counts that the
+    next build attempt must reuse for its static daftar offsets."""
+    plans = dict(plans or {})
+    part_counts = dict(part_counts or {})
     items = _read_items(docx_path)
     assets = _figure_assets()
 
@@ -903,6 +1049,7 @@ def _phase_figures(docx_path: Path) -> None:
             chapter_of[block["index"]] = current or ""
             marker_of[block["index"]] = int(match.group(1))
 
+    new_counts: Dict[str, int] = {}
     ops: List[dict] = []
     for index in sorted(marker_of, reverse=True):
         key = (chapter_of[index], marker_of[index])
@@ -911,20 +1058,64 @@ def _phase_figures(docx_path: Path) -> None:
         label, src, alt = assets[key]
         resolved = (REPORT_DIR / src).resolve()
         sumber = SUMBER_DOC if "/screenshots/" in src else SUMBER_DATA
-        width, height = _figure_display_size(src)
-        if height:
-            insert = {"op": "insert_picture", "url": str(resolved),
-                      "width": f"{width}px", "height": f"{height}px",
-                      "afterBlockIndex": index}
+        size = _png_size(resolved) or (FIG_MAX_WIDTH_PX, FIG_MAX_HEIGHT_PX)
+        width_src, height_src = size
+        plan = _decide_figure_plan(
+            label, src, part_counts.get(label, 0), measurement, plans
+        )
+        picture_ops: List[dict] = []
+        cursor = index
+        if plan and plan[0] == "rows":
+            boundaries = plan[1]
+            parts = _slice_image(resolved, boundaries)
+            edges = [0, *boundaries, height_src]
+            for part_index, part in enumerate(parts):
+                span_px = edges[part_index + 1] - edges[part_index]
+                display_h_px = round(span_px * (TEXT_WIDTH_PT / width_src) * 4 / 3)
+                cursor += 1
+                picture_ops.append({
+                    "op": "insert_picture",
+                    "url": "data:image/png;base64,"
+                           + base64.b64encode(part).decode("ascii"),
+                    "width": f"{TEXT_WIDTH_DISPLAY_PX}px",
+                    "height": f"{display_h_px}px",
+                    "afterBlockIndex": cursor - 1,
+                })
+            new_counts[label] = len(parts)
+        elif plan and plan[0] == "fit":
+            fraction = plan[1]
+            display_w = round(TEXT_WIDTH_DISPLAY_PX * fraction)
+            display_h = round(height_src * (display_w / width_src))
+            cursor += 1
+            picture_ops.append({
+                "op": "insert_picture",
+                "url": str(resolved),
+                "width": f"{display_w}px", "height": f"{display_h}px",
+                "afterBlockIndex": cursor - 1,
+            })
+            new_counts[label] = 1
         else:
-            insert = {"op": "insert_image", "url": str(resolved),
-                      "maxWidthPx": FIG_MAX_WIDTH_PX, "afterBlockIndex": index}
-        ops += [
-            insert,
-            {"op": "insert_content", "afterBlockIndex": index + 1,
-             "html": f"<p>{label} {alt}</p><p>{sumber}</p>"},
-            {"op": "deleteBlocks", "target": {"blockIndexes": [index]}},
-        ]
+            width, height = _figure_display_size(src)
+            cursor += 1
+            if height:
+                picture_ops.append({
+                    "op": "insert_picture", "url": str(resolved),
+                    "width": f"{width}px", "height": f"{height}px",
+                    "afterBlockIndex": cursor - 1,
+                })
+            else:
+                picture_ops.append({
+                    "op": "insert_image", "url": str(resolved),
+                    "maxWidthPx": FIG_MAX_WIDTH_PX,
+                    "afterBlockIndex": cursor - 1,
+                })
+            new_counts[label] = 1
+        ops += picture_ops
+        ops.append({
+            "op": "insert_content", "afterBlockIndex": cursor,
+            "html": f"<p>{label} {alt}</p><p>{sumber}</p>",
+        })
+        ops.append({"op": "deleteBlocks", "target": {"blockIndexes": [index]}})
 
     logo_idx = next(
         (block["index"] for block in items
@@ -962,6 +1153,7 @@ def _phase_figures(docx_path: Path) -> None:
         elif text in known_sumber:
             ops.append(_style_op(block["index"], "SumberTabel"))
     _apply(ops, docx_path, "image-align")
+    return new_counts
 
 
 def _table_specs() -> List[dict]:
@@ -1290,35 +1482,50 @@ def _entries_fingerprint(entries: Dict[str, list]) -> str:
     )
 
 
-def build_docx(output: Path = OUTPUT_DOCX, max_attempts: int = 3) -> dict:
+def build_docx(output: Path = OUTPUT_DOCX, max_attempts: int = 5) -> dict:
     """Build the deliverable DOCX with a converged static daftar."""
     WORK_DIR.mkdir(parents=True, exist_ok=True)
     measurement = None
     previous: Optional[str] = None
+    plans: Dict[str, Tuple[str, object]] = {}
+    part_counts: Dict[str, int] = {}
     docx_path = WORK_DIR / "Kelompok_4.docx"
     for attempt in range(max_attempts):
-        html_text, styled = _assemble_html(measurement)
+        html_text, styled = _assemble_html(measurement, part_counts)
         html_path = WORK_DIR / "report.html"
         html_path.write_text(html_text, encoding="utf-8")
         _create(html_path, docx_path)
         print(f"[build] attempt {attempt}: created ({docx_path.stat().st_size} bytes)")
         _phase_styles(docx_path, styled)
         _phase_sections(docx_path)
-        _phase_figures(docx_path)
+        new_counts = _phase_figures(docx_path, measurement, plans, part_counts)
         _phase_tables(docx_path)
         _phase_wrap_daftar(docx_path)
         _patch_document(docx_path)
 
         measurement = _measure_docx(docx_path)
-        entries = _daftar_entries(measurement)
+        entries = _daftar_entries(measurement, new_counts)
         fingerprint = _entries_fingerprint(entries)
+        state_stable = new_counts == part_counts
         print(
             f"[build] attempt {attempt}: pages={measurement['total']} "
             f"front={measurement['front_count']} fingerprint={fingerprint[:80]}"
         )
-        if fingerprint == previous:
+        if fingerprint == previous and state_stable:
             break
         previous = fingerprint
+        part_counts = new_counts
+        plans = {
+            label: plan
+            for label, plan in (
+                (label, _decide_figure_plan(
+                    label, src, part_counts.get(label, 0), measurement, plans
+                ))
+                for _html_body, info in _collect_chapters()
+                for label, src, _alt in info["figures"]
+            )
+            if plan
+        }
 
     output.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy(docx_path, output)

@@ -5,9 +5,8 @@ docs/report/template/template_ta_fmipa_usk_2024.pdf (Lampiran 7-17). The
 report implements the page setup (A4, margins left 4 cm / top 3 cm /
 right 3 cm / bottom 3 cm, Times New Roman 12 pt, 1.5 line spacing,
 justified text with first-line indents) and the page numbering scheme
-(front matter in lowercase roman numerals, bottom centre; body chapters
-in Arabic numerals, top right, except the first page of every chapter
-where the number sits at the bottom centre).
+(front matter in lowercase roman numerals, body chapters in Arabic
+numerals, all at the bottom centre per the course owner's decision).
 
 Excluded on purpose per the course brief: lembar pengesahan, pernyataan
 bebas plagiasi, halaman deklarasi, publication/distribution forms, and
@@ -32,6 +31,12 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 from markdown_it import MarkdownIt
+
+# Page geometry shared by the layout CSS and figure handling. A4 is
+# 595.27 x 841.89 pt; margins 4 cm left / 3 cm elsewhere.
+PAGE_BOTTOM_PT = 3 * 28.35
+CONTENT_HEIGHT_PT = 841.89 - 2 * PAGE_BOTTOM_PT
+TEXT_WIDTH_PT = 14 * 28.35
 
 REPORT_DIR = Path("docs/report")
 CHAPTER_FILES = [
@@ -216,15 +221,17 @@ def _preprocess_math(md_text: str) -> str:
 
 def _embed_local_images(
     html_body: str, base_dir: Path, figure_prefix: Optional[str]
-) -> Tuple[str, List[Tuple[str, str]]]:
+) -> Tuple[str, List[Tuple[str, str]], Dict[str, Path]]:
     """Embed local images as data URIs and number figures per chapter.
 
-    Returns the rewritten HTML plus ordered ``(label, title)`` pairs for
-    the daftar gambar. ``figure_prefix`` is the chapter Arabic numeral
-    (for example ``"4"`` produces Gambar 4.1, 4.2, ...).
+    Returns the rewritten HTML, ordered ``(label, title)`` pairs for the
+    daftar gambar, and a ``label -> source path`` map used by the
+    figure-slicing planner. ``figure_prefix`` is the chapter Arabic
+    numeral (for example ``"4"`` produces Gambar 4.1, 4.2, ...).
     """
     img_pattern = re.compile(r'<img\s+([^>]*?)src="([^"]+)"([^>]*?)/?>', re.IGNORECASE)
     labels: List[Tuple[str, str]] = []
+    sources: Dict[str, Path] = {}
     counter = {"index": 0}
 
     def _replace(match: re.Match) -> str:
@@ -240,6 +247,7 @@ def _embed_local_images(
         counter["index"] += 1
         label = f"Gambar {figure_prefix}.{counter['index']}"
         labels.append((label, caption))
+        sources[label] = img_path
         sumber = (
             "Sumber: Dokumentasi tim Kelompok 4 (2026)"
             if "/screenshots/" in src.replace("\\", "/")
@@ -255,7 +263,7 @@ def _embed_local_images(
             f"{cap_html}</figure>"
         )
 
-    return img_pattern.sub(_replace, html_body), labels
+    return img_pattern.sub(_replace, html_body), labels, sources
 
 
 def _table_captions(raw_md: str) -> List[Tuple[str, str]]:
@@ -295,8 +303,11 @@ def _render_chapter(md: MarkdownIt, path: Path) -> Tuple[str, dict]:
     processed = _preprocess_math(raw)
     rendered = md.render(processed)
     figure_entries: List[Tuple[str, str]] = []
+    figure_sources: Dict[str, Path] = {}
     if figure_prefix:
-        rendered, figure_entries = _embed_local_images(rendered, path.parent, figure_prefix)
+        rendered, figure_entries, figure_sources = _embed_local_images(
+            rendered, path.parent, figure_prefix
+        )
 
     # Style markdown table caption paragraphs ("Tabel N.M ...") and collect
     # them for the daftar tabel.
@@ -340,6 +351,7 @@ def _render_chapter(md: MarkdownIt, path: Path) -> Tuple[str, dict]:
         "headings": heading_entries,
         "tables": table_entries,
         "figures": figure_entries,
+        "figure_sources": figure_sources,
     }
     spacing = " single-space pustaka" if path.name == "Daftar_Pustaka.md" else ""
     return f'<section class="chapter{spacing} page-break">{rendered}</section>', info
@@ -526,6 +538,232 @@ def _measure(pdf_path: Path, chapter_infos: List[dict]) -> dict:
     }
 
 
+# Split a page-spanning figure only when the empty gap it would leave is
+# meaningful, and shave a rounding guard off every slice so the renderer
+# never pushes a part that was meant to fill a page exactly.
+SPLIT_MIN_FIRST_PT = 100.0
+SPLIT_MIN_LAST_PT = 120.0
+SPLIT_SAFETY_PT = 14.0
+# Room for the caption + Sumber lines and block margins under a
+# scaled-to-fit figure (the whole block must join the anchor text page).
+FIGURE_CAPTION_ALLOWANCE_PT = 60.0
+
+
+def _page_ink_bottom_pt(pdf_path: Path, page: int, dpi: int = 72) -> float:
+    """Return the lowest non-white ink row of a page, in points from the top.
+
+    Renders the page with pdftoppm and scans the bitmap bottom-up. Pass an
+    unstamped PDF when the result feeds layout math (a stamped page number
+    would count as ink).
+    """
+    from PIL import Image
+
+    with tempfile.TemporaryDirectory(dir="/tmp/opencode") as tmp:
+        prefix = str(Path(tmp) / "ink")
+        subprocess.run(
+            ["pdftoppm", "-f", str(page), "-l", str(page), "-r", str(dpi),
+             "-png", str(pdf_path), prefix],
+            check=True, capture_output=True,
+        )
+        rendered = sorted(Path(tmp).glob("ink*.png"))
+        if not rendered:
+            return 0.0
+        with Image.open(rendered[0]) as image:
+            gray = image.convert("L")
+            width, height = gray.size
+            pixels = gray.load()
+            for row in range(height - 1, -1, -1):
+                for column in range(0, width, 2):
+                    if pixels[column, row] < 245:
+                        return row * 72.0 / dpi
+    return 0.0
+
+
+def _plan_figure_split(
+    width_px: int, height_px: int, remaining_pt: float,
+    safety_pt: float = SPLIT_SAFETY_PT,
+) -> Optional[Tuple[str, object]]:
+    """Plan how to place a figure that does not fit the remaining space.
+
+    Returns ``("rows", boundaries)`` to cut the source PNG so the first
+    part fills the remaining space of the current page and every
+    following part fits one content page exactly, or ``("fit", fraction)``
+    to scale the whole figure down (never below 85 percent width) when it
+    is only barely taller than the remaining space and slicing would
+    leave a sliver. Returns ``None`` when no treatment is worthwhile.
+    """
+    scale = TEXT_WIDTH_PT / width_px            # pt per source pixel
+    total_pt = height_px * scale
+    if total_pt <= remaining_pt:
+        return None
+    if remaining_pt < SPLIT_MIN_FIRST_PT:
+        return None
+
+    fit_fraction = (remaining_pt - FIGURE_CAPTION_ALLOWANCE_PT) / total_pt
+    if fit_fraction >= 0.80:
+        # Barely over: keep the figure whole and scale it down (never
+        # below 80 percent width, which would hurt screenshot legibility).
+        return ("fit", round(fit_fraction, 4))
+
+    full_pt = CONTENT_HEIGHT_PT - safety_pt
+    heights_pt = [remaining_pt - safety_pt]
+    while total_pt - sum(heights_pt) > full_pt:
+        heights_pt.append(full_pt)
+    leftover_pt = total_pt - sum(heights_pt)
+    if leftover_pt < SPLIT_MIN_LAST_PT and len(heights_pt) > 1:
+        # Absorb a sliver by shrinking the previous full page part.
+        give = min(SPLIT_MIN_LAST_PT - leftover_pt, heights_pt[-1] - full_pt / 2)
+        heights_pt[-1] -= give
+        leftover_pt += give
+    if leftover_pt < SPLIT_MIN_LAST_PT:
+        return None
+
+    boundaries = []
+    consumed = 0.0
+    for part_pt in heights_pt:
+        consumed += part_pt
+        boundaries.append(int(round(consumed / scale)))
+    return ("rows", boundaries)
+
+
+def _slice_image(src: Path, boundaries: List[int]) -> List[bytes]:
+    """Crop a source PNG at the given row boundaries into PNG byte parts."""
+    import io
+
+    from PIL import Image
+
+    with Image.open(src) as image:
+        image.load()
+        edges = [0, *boundaries, image.height]
+        parts = []
+        for top, bottom in zip(edges, edges[1:]):
+            buffer = io.BytesIO()
+            image.crop((0, top, image.width, bottom)).save(
+                buffer, format="PNG", optimize=True
+            )
+            parts.append(buffer.getvalue())
+    return parts
+
+
+def _apply_figure_splits(
+    chapter_sections: List[str],
+    chapter_infos: List[dict],
+    plans_by_label: Dict[str, Tuple[str, object]],
+) -> List[str]:
+    """Rewrite figure blocks whose label carries a plan: ("rows", cuts)
+    becomes stacked partial images, ("fit", fraction) scales the whole
+    image down; figures without a plan render unchanged."""
+    sections = list(chapter_sections)
+    for index, (section, info) in enumerate(zip(sections, chapter_infos)):
+        for label, plan in plans_by_label.items():
+            source = info["figure_sources"].get(label)
+            if source is None or f"<b>{label}</b>" not in section:
+                continue
+            pattern = re.compile(
+                r'<figure class="[^"]*"><img [^>]*?'
+                r'src="data:image/png;base64,[^"]+"[^>]*/>'
+                r"<figcaption><b>" + re.escape(label) + r"</b>.*?</figure>",
+                re.DOTALL,
+            )
+            match = pattern.search(section)
+            if not match:
+                continue
+            block = match.group(0)
+            caption_part = block[block.index("<figcaption>"):]
+            if plan[0] == "fit":
+                replacement = (
+                    f'<figure class="report-figure fit">'
+                    f'<img style="width: {plan[1] * 100:.1f}%" '
+                    f'src="data:image/png;base64,'
+                    f'{base64.b64encode(source.read_bytes()).decode("ascii")}"/>'
+                    f"{caption_part}</figure>"
+                )
+            else:
+                parts = _slice_image(source, plan[1])
+                images = "".join(
+                    f'<img class="split-img" src="data:image/png;base64,'
+                    f'{base64.b64encode(part).decode("ascii")}"/>'
+                    for part in parts
+                )
+                replacement = (
+                    f'<figure class="report-figure split">{images}{caption_part}</figure>'
+                )
+            section = section[: match.start()] + replacement + section[match.end():]
+        sections[index] = section
+    return sections
+
+
+def _update_figure_splits(
+    probe: Path,
+    measurement: dict,
+    chapter_infos: List[dict],
+    part_counts: Dict[str, int],
+    current_boundaries: Dict[str, List[int]],
+) -> Tuple[Dict[str, List[int]], Dict[str, int]]:
+    """Decide the slice plan for every figure from the rendered probe.
+
+    An unsplit figure that is taller than one content page is clipped by
+    Chromium and carries its caption on the next page, so its image page
+    is ``caption_page - 1``; the anchor gap lives one page earlier. Split
+    figures stay stable while their first part sits flush on its page
+    bottom (keeping their current boundaries); a pushed part triggers a
+    re-plan against the newly measured gap.
+    """
+    from PIL import Image
+
+    boundaries_by_label: Dict[str, List[int]] = {}
+    new_counts: Dict[str, int] = {}
+    content_bottom = 841.89 - PAGE_BOTTOM_PT
+    for info in chapter_infos:
+        for label, _caption in info["figures"]:
+            source: Optional[Path] = info["figure_sources"].get(label)
+            if source is None:
+                continue
+            with Image.open(source) as image:
+                width_px, height_px = image.size
+            scaled_height = TEXT_WIDTH_PT * height_px / width_px
+            parts = part_counts.get(label, 0)
+            caption_page = measurement["figure_pages"].get(label)
+            if not caption_page:
+                new_counts[label] = parts
+                if parts:
+                    boundaries_by_label[label] = current_boundaries.get(label, ("rows", []))
+                continue
+
+            if parts == 0:
+                image_page = caption_page - (1 if scaled_height > CONTENT_HEIGHT_PT else 0)
+                anchor_page = image_page - 1
+                if anchor_page < 1:
+                    new_counts[label] = 0
+                    continue
+                remaining = content_bottom - _page_ink_bottom_pt(probe, anchor_page) - SPLIT_SAFETY_PT
+                plan = _plan_figure_split(width_px, height_px, remaining)
+                if plan:
+                    boundaries_by_label[label] = plan
+                    new_counts[label] = 1 if plan[0] == "fit" else len(plan[1]) + 1
+                else:
+                    new_counts[label] = 0
+                continue
+
+            # Split figure: stable while part 1 sits flush on its page.
+            # A scaled-to-fit figure (single part) is stable when its
+            # caption stayed on the same page.
+            part1_page = caption_page - (parts - 1)
+            if _page_ink_bottom_pt(probe, part1_page) >= content_bottom - 45:
+                new_counts[label] = parts
+                boundaries_by_label[label] = current_boundaries.get(label, ("rows", []))
+                continue
+            anchor_page = part1_page - 1
+            remaining = content_bottom - _page_ink_bottom_pt(probe, anchor_page) - SPLIT_SAFETY_PT
+            rows = _plan_figure_split(width_px, height_px, remaining)
+            if rows:
+                boundaries_by_label[label] = rows
+                new_counts[label] = len(rows) + 1
+            else:
+                new_counts[label] = 0
+    return boundaries_by_label, new_counts
+
+
 def _roman(number: int) -> str:
     values = [
         (1000, "m"), (900, "cm"), (500, "d"), (400, "cd"), (100, "c"), (90, "xc"),
@@ -543,9 +781,9 @@ def _stamp_page_numbers(pdf_path: Path, measurement: dict) -> None:
     """Stamp page numbers onto the rendered PDF per the USK numbering rules.
 
     Front matter (after the unnumbered cover) gets lowercase roman
-    numerals at the bottom centre; body pages get Arabic numerals at the
-    top right, except chapter start pages where the number sits at the
-    bottom centre.
+    numerals at the bottom centre; body pages get Arabic numerals, also
+    at the bottom centre (course-owner decision; the PEDOMAN default of
+    top-right for body continuation pages is intentionally overridden).
     """
     from io import BytesIO
 
@@ -557,10 +795,6 @@ def _stamp_page_numbers(pdf_path: Path, measurement: dict) -> None:
 
     writer = PdfWriter(clone_from=str(pdf_path))
     front_count = measurement["front_count"]
-    chapter_starts = {
-        measurement["chapter_starts"][key]
-        for key in measurement["chapter_starts"]
-    }
     page_width, page_height = A4
 
     buffer = BytesIO()
@@ -571,21 +805,8 @@ def _stamp_page_numbers(pdf_path: Path, measurement: dict) -> None:
         if index == 1:
             overlay_canvas.showPage()
             continue
-        if index <= front_count:
-            text = _roman(index)
-            overlay_canvas.drawCentredString(
-                page_width / 2, 1.5 * 28.35, text
-            )
-        else:
-            arabic = str(index - front_count)
-            if index in chapter_starts:
-                overlay_canvas.drawCentredString(
-                    page_width / 2, 1.5 * 28.35, arabic
-                )
-            else:
-                overlay_canvas.drawRightString(
-                    page_width - 3 * 28.35, page_height - 1.6 * 28.35, arabic
-                )
+        text = _roman(index) if index <= front_count else str(index - front_count)
+        overlay_canvas.drawCentredString(page_width / 2, 1.5 * 28.35, text)
         overlay_canvas.showPage()
     overlay_canvas.save()
     buffer.seek(0)
@@ -697,6 +918,25 @@ CSS = """
     break-inside: avoid; page-break-inside: avoid;
   }
   figure.report-figure img { max-width: 100%; height: auto; }
+  /* A page-spanning figure is pre-sliced into partial images: part 1
+     fills the space left on the current page, the rest fill the
+     following pages, so no large empty gap precedes the figure and no
+     content is clipped. A barely-over figure is instead scaled down
+     whole to fill the remaining space. */
+  figure.report-figure.split {
+    break-inside: auto; page-break-inside: auto;
+  }
+  figure.report-figure.split img {
+    display: block; width: 100%; height: auto;
+  }
+  /* A scaled-to-fit figure keeps its whole block (image + caption +
+     Sumber) on the anchor page, so it must be allowed to sit there. */
+  figure.report-figure.fit {
+    break-inside: auto; page-break-inside: auto;
+  }
+  figure.report-figure.fit img {
+    display: block; height: auto;
+  }
   figure.report-figure figcaption {
     font-size: 11pt; margin-top: 5pt; text-align: center; text-indent: 0;
   }
@@ -757,7 +997,9 @@ def _render_pdf(html_text: str, out_path: Path) -> None:
             os.remove(tmp_html)
 
 
-def _build_daftar_front(measurement: dict) -> str:
+def _build_daftar_front(
+    measurement: dict, part_counts: Optional[Dict[str, int]] = None
+) -> str:
     """Build the DAFTAR ISI / TABEL / GAMBAR sections from the measurement."""
     front_pages = measurement["front_pages"]
 
@@ -795,9 +1037,14 @@ def _build_daftar_front(measurement: dict) -> str:
     daftar_tabel = _daftar_section("DAFTAR TABEL", daftar_tabel_entries)
 
     figure_entries: List[Tuple[str, str, int]] = []
+    counts = part_counts or {}
     for info in measurement["chapter_infos"]:
         for label, _ in info["figures"]:
             page = measurement["figure_pages"].get(label)
+            if page:
+                # The caption sits under the LAST slice; the daftar points
+                # to the page where the figure starts.
+                page = page - max(counts.get(label, 1) - 1, 0)
             figure_entries.append(
                 (label, str(page - body_offset) if page else "-", 0)
             )
@@ -819,11 +1066,6 @@ def build_pdf(output_pdf: str = "docs/report/Kelompok_4.pdf") -> str:
         chapter_sections.append(section)
         chapter_infos.append(info)
 
-    def assemble(daftar_html: str) -> str:
-        return _assemble_html(
-            [cover, *front_sections, daftar_html, *chapter_sections]
-        )
-
     out_path = Path(output_pdf).resolve()
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -832,21 +1074,49 @@ def build_pdf(output_pdf: str = "docs/report/Kelompok_4.pdf") -> str:
     # repeat until the daftar HTML converges (the entry set is stable, so
     # this settles on the second iteration in practice).
     daftar_html = ""
+    plans_by_label: Dict[str, Tuple[str, object]] = {}
+    part_counts: Dict[str, int] = {}
     measurement = None
     probe = out_path.with_suffix(".probe.pdf")
-    for attempt in range(4):
+    for _attempt in range(6):
+        sections = _apply_figure_splits(
+            chapter_sections, chapter_infos, plans_by_label
+        )
+
+        def assemble(daftar: str) -> str:
+            return _assemble_html(
+                [cover, *front_sections, daftar, *sections]
+            )
+
         _render_pdf(assemble(daftar_html), probe)
         measurement = _measure(probe, chapter_infos)
-        new_daftar = _build_daftar_front(measurement)
-        if new_daftar == daftar_html:
+        new_plans, new_counts = _update_figure_splits(
+            probe, measurement, chapter_infos, part_counts, plans_by_label
+        )
+        new_daftar = _build_daftar_front(measurement, new_counts)
+        if (
+            new_daftar == daftar_html
+            and new_plans == plans_by_label
+            and new_counts == part_counts
+        ):
             break
         daftar_html = new_daftar
+        plans_by_label = new_plans
+        part_counts = new_counts
     else:
         probe.unlink(missing_ok=True)
-        raise RuntimeError("Daftar page numbers did not converge in 4 passes")
+        raise RuntimeError(
+            "Daftar page numbers / figure slices did not converge in 6 passes"
+        )
     probe.unlink(missing_ok=True)
 
-    _render_pdf(assemble(daftar_html), out_path)
+    final_sections = _apply_figure_splits(
+        chapter_sections, chapter_infos, plans_by_label
+    )
+    _render_pdf(
+        _assemble_html([cover, *front_sections, daftar_html, *final_sections]),
+        out_path,
+    )
     _stamp_page_numbers(out_path, measurement)
 
     size_kb = out_path.stat().st_size / 1024.0

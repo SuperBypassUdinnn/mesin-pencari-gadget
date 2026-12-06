@@ -117,7 +117,7 @@ Tombol Lihat Spesifikasi pada setiap kartu membuka modal detail dokumen (Gambar 
 
 Halaman Evaluasi (Gambar 4.9) menyajikan kartu KPI MAP dan latensi kedua mesin, tabel metrik lengkap P@K hingga MAP, perbandingan agregat kueri eksak versus semantik, profil radar tujuh metrik, diagram batang divergen selisih P@5 per kueri dengan *tooltip* berwarna sesuai pemenang, serta tabel inspeksi per kueri yang dapat dibentangkan untuk memuat Top-5 hasil kedua mesin disertai penanda dokumen relevan dari ground truth.
 
-![*Dashboard* Evaluasi Interaktif Berbasis Recharts](../screenshots/ui/ui_dashboard_evaluasi.png)
+![Dasbor Evaluasi Interaktif Berbasis Recharts](../screenshots/ui/ui_dashboard_evaluasi.png)
 
 Halaman Analisis (Gambar 4.10) melengkapi transparansi sistem dengan statistik korpus (distribusi portal, komposisi kategori, timeline publikasi 2016 sampai 2026), 20 term teratas inverted index dengan mode document frequency atau total frequency, coverage spesifikasi 77,22 persen, parameter ranking BM25 yang terbuka, dan laboratorium *pipeline* preprocessing yang menampilkan kelima tahap transformasi kueri secara langsung.
 
@@ -153,4 +153,4 @@ Temuan utama eksperimen adalah **mode pencarian hibrida**: penggabungan skor ked
 
 Mode hibrida telah diimplementasikan pada sistem sebagai pilihan `algo = hybrid` pada *endpoint* pencarian dan metrik hybrid pada *endpoint* evaluasi, dengan perilaku degradasi ke ranking BM25 disertai kolom `error` apabila engine Sentence-BERT tidak tersedia, konsisten dengan kontrak mode `algo = both`. Mode `bm25`, `sbert`, dan `both` tidak diubah sehingga seluruh angka laporan pada subbab sebelumnya tetap valid. Temuan ini memperkuat justifikasi pemilihan pasangan algoritma pada Bab III: kekuatan leksikal Okapi BM25 dan kekuatan semantik Sentence-BERT terbukti bersifat komplementer dan penggabungan keduanya memberikan kinerja peringkat terbaik bagi sistem.
 
-![Halaman Analisis Korpus dan Laboratorium *Pipeline* Preprocessing](../screenshots/ui/ui_analisis_korpus.png)
+![Halaman Analisis Korpus dan Laboratorium Alur Prapemrosesan](../screenshots/ui/ui_analisis_korpus.png)
