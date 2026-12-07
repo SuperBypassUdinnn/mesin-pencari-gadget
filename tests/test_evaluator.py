@@ -1,6 +1,6 @@
 import pytest
 
-from backend.app.engine.evaluator import IREvaluator
+from backend.app.engine.evaluator import IREvaluator, WARMUP_QUERY
 
 
 @pytest.fixture
@@ -189,6 +189,26 @@ class TestEvaluateSystem:
         assert report["map"] == pytest.approx(0.0)
         assert report["avg_latency_ms"] == pytest.approx(0.0)
         assert report["per_query_results"] == []
+
+    def test_evaluate_system_warms_up_before_timing(self) -> None:
+        evaluator = IREvaluator()
+        calls: list[str] = []
+
+        def search_fn(query_text: str) -> list[str]:
+            calls.append(query_text)
+            return ["d1"]
+
+        report = evaluator.evaluate_system(
+            search_fn,
+            [{"id": "q1", "query": "kamera belakang"}, {"id": "q2", "query": "baterai"}],
+            {"q1": ["d1"]},
+        )
+
+        # The first call is the untimed warm-up; the benchmark loop then
+        # times exactly the test queries, in order.
+        assert calls[0] == WARMUP_QUERY
+        assert calls[1:] == ["kamera belakang", "baterai"]
+        assert [item["query_id"] for item in report["per_query_results"]] == ["q1", "q2"]
 
     def test_evaluate_system_ground_truth_missing_query(self) -> None:
         evaluator = IREvaluator()

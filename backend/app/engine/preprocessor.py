@@ -17,8 +17,18 @@ FALLBACK_STOPWORDS = {
 
 PROTECTED_WORDS = {
     "xiaomi", "leica", "samsung", "infinix", "asus", "lenovo", "rog", "rtx",
-    "oled", "amoled", "intel", "amd", "dimensity", "snapdragon", "fast", "charging"
+    "oled", "amoled", "intel", "amd", "dimensity", "snapdragon", "fast", "charging",
+    # Proper nouns the Sastrawi rule-based stemmer over-stems by misparsing
+    # the final vowel as the -i suffix (bali -> bal, mali -> mal). "mali"
+    # (ARM Mali GPU) appears in 28 corpus documents; both are kept whole.
+    "bali", "mali",
 }
+
+# Domain words excluded from stopword removal. The generic Sastrawi stop
+# list treats these as function words, but in a gadget-review corpus they
+# are discriminative: camera/speaker position (belakang, depan), equipment
+# counts (dua, tiga), and size adjectives (besar, kecil).
+KEEP_WORDS = {"belakang", "depan", "dua", "tiga", "besar", "kecil"}
 
 class IndonesianPreprocessor:
     """Indonesian text preprocessing engine backed by PySastrawi.
@@ -31,9 +41,11 @@ class IndonesianPreprocessor:
     def __init__(self) -> None:
         if _HAS_SASTRAWI:
             self._stop_word_remover = StopWordRemoverFactory().create_stop_word_remover()
+            self._stopword_set = set(StopWordRemoverFactory().get_stop_words())
             self._stemmer = StemmerFactory().create_stemmer()
         else:
             self._stop_word_remover = None
+            self._stopword_set: set = set()
             self._stemmer = None
 
     def clean_text(self, text: str) -> str:
@@ -50,20 +62,41 @@ class IndonesianPreprocessor:
         return text.split()
 
     def remove_stopwords(self, tokens: List[str]) -> List[str]:
-        """Filter out common Indonesian stopwords."""
+        """Filter out common Indonesian stopwords, keeping KEEP_WORDS.
+
+        Filtering is a per-token set lookup against the same dictionary the
+        Sastrawi remover uses (its list is single words only), so the
+        domain whitelist in KEEP_WORDS survives removal instead of being
+        dropped with the generic function words.
+        """
         if not tokens:
             return []
-        if self._stop_word_remover is not None:
-            cleaned = self._stop_word_remover.remove(" ".join(tokens))
-            return [token for token in cleaned.split() if token]
-        return [token for token in tokens if token.lower() not in FALLBACK_STOPWORDS]
+        if self._stopword_set:
+            return [
+                token
+                for token in tokens
+                if token not in self._stopword_set or token in KEEP_WORDS
+            ]
+        return [
+            token
+            for token in tokens
+            if token.lower() not in FALLBACK_STOPWORDS or token in KEEP_WORDS
+        ]
 
     def stem_tokens(self, tokens: List[str]) -> List[str]:
-        """Stem each token to its root word."""
+        """Stem each token to its root word, keeping PROTECTED_WORDS whole.
+
+        The protection list bypasses the Sastrawi stemmer as well as the
+        fallback stemmer: brand names and proper nouns must not go through
+        rule-based affix stripping in either mode.
+        """
         if not tokens:
             return []
         if self._stemmer is not None:
-            return [self._stemmer.stem(token) for token in tokens]
+            return [
+                token if token in PROTECTED_WORDS else self._stemmer.stem(token)
+                for token in tokens
+            ]
 
         # Exact morphological mapping for fallback
         known_roots = {

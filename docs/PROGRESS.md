@@ -134,6 +134,8 @@ Diagram alur berikut menjelaskan mana tugas yang **BISA DIKERJAKAN LANGSUNG (PAR
 - [x] Tindak lanjut anotasi visual: animasi keluar-masuk hasil pencarian, keterbacaan tooltip chart, gradien kuantitas top term, stagger pipeline lab, dan tooltip delta bernilai berwarna (Issue #39, 1 Des 2026)
 - [x] Polishing akhir frontend: gradien top term min-max penuh, tooltip seri netral pada delta chart, dan state pencarian plus pipeline lab yang bertahan antar halaman (Issue #41, 1 Des 2026)
 - [x] Perbaikan modal spesifikasi: portal ke document.body agar dialog tetap ter-center di viewport meski ancestor pane ber-transform (Issue #43, 1 Des 2026)
+- [x] Perbaiki latensi kueri pertama Sentence-BERT: satu kueri warm-up tanpa pencatatan waktu di evaluator sebelum loop benchmark dan pemanasan model saat startup API, sehingga cold-start ~8 detik tidak lagi terhitung sebagai latensi q01; evaluasi, chart, dan laporan diregenerasi (Issue #63, 7 Des 2026)
+- [x] Kurasi preprocessing: PROTECTED_WORDS kini aktif juga di jalur stemmer Sastrawi (kata diri `bali`, `mali` tidak lagi over-stem menjadi `bal`/`mal`) dan whitelist stopword domain (`belakang`, `depan`, `dua`, `tiga`, `besar`, `kecil`) agar kata diskriptif ulasan gadget tidak terhapus; index offline dan artefak evaluasi diregenerasi (Issue #63, 7 Des 2026)
 - [x] Sederhanakan halaman awal laporan sesuai format rujukan TBA: hapus lembar pengesahan dan pernyataan bebas plagiasi, blok judul ringkas plus metadata (Issue #47, 1 Des 2026)
 - [x] Implementasi script offline indexer (`backend/app/engine/indexer.py`)
 - [x] Perbaiki kegagalan muat S-BERT pada path Windows lebih dari 260 karakter dengan snapshot lokal datar dan script `scripts/download_sbert_model.py` (Issue #27)

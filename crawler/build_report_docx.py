@@ -1404,6 +1404,32 @@ def _patch_document(docx_path: Path) -> None:
                 first_row.insert(0, trpr)
             if trpr.find(f"{{{word_ns}}}tblHeader") is None:
                 trpr.append(trpr.makeelement(f"{{{word_ns}}}tblHeader", {}))
+        # Explicit cell margins (A21): Word defaults to zero vertical
+        # padding while LibreOffice/OnlyOffice pad on their own, so declare
+        # the standard (left/right 108, top/bottom 57 twips) on every table.
+        tblpr = table.find(f"{{{word_ns}}}tblPr")
+        if tblpr is not None:
+            margins = tblpr.find(f"{{{word_ns}}}tblCellMar")
+            if margins is None:
+                margins = tblpr.makeelement(f"{{{word_ns}}}tblCellMar", {})
+                anchor = None
+                for tag in ("tblLook", "tblCaption", "tblDescription"):
+                    anchor = tblpr.find(f"{{{word_ns}}}{tag}")
+                    if anchor is not None:
+                        break
+                if anchor is not None:
+                    anchor.addprevious(margins)
+                else:
+                    tblpr.append(margins)
+            for side, width in (
+                ("top", "57"), ("left", "108"), ("bottom", "57"), ("right", "108"),
+            ):
+                node = margins.find(f"{{{word_ns}}}{side}")
+                if node is None:
+                    node = margins.makeelement(f"{{{word_ns}}}{side}", {})
+                    margins.append(node)
+                node.set(f"{{{word_ns}}}w", width)
+                node.set(f"{{{word_ns}}}type", "dxa")
         for run in table.iter(f"{{{word_ns}}}r"):
             rpr = run.find(f"{{{word_ns}}}rPr")
             if rpr is None:

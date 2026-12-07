@@ -1,6 +1,10 @@
 import time
 from typing import Callable, Dict, List, Set, Tuple
 
+# Untimed warm-up query issued once per evaluated search function before
+# the benchmark loop (see IREvaluator.evaluate_system).
+WARMUP_QUERY = "kueri pemanasan mesin pencarian"
+
 
 class IREvaluator:
     """Information Retrieval evaluation engine conforming to trec_eval metrics.
@@ -125,9 +129,17 @@ class IREvaluator:
         - ``map``: mean of per-query Average Precision
         - ``avg_latency_ms``
         - ``per_query_results``: list of per-query metric dicts
+
+        Latency is measured at steady state: one untimed warm-up call runs
+        before the timed loop so that one-off engine initialisation (the
+        Sentence-BERT transformer loads its weights on first use) is never
+        billed to the first test query.
         """
         per_query_results: List[Dict] = []
         latencies: List[float] = []
+
+        if test_queries:
+            search_fn(WARMUP_QUERY)
 
         for query in test_queries:
             query_id = query.get("id", query.get("query_id", ""))
