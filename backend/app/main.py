@@ -162,6 +162,17 @@ def create_app(
             except Exception as e:
                 print(f"[API Startup] Could not load S-BERT embeddings: {e}")
 
+    # 4b. Warm up the S-BERT model. The transformer loads its weights on
+    # first use, which would otherwise be paid by the first search or
+    # evaluation request after startup (~seconds). One dummy encode at
+    # startup keeps every later request at steady-state latency.
+    if sbert_engine is not None:
+        try:
+            sbert_engine.encode(["pemanasan mesin pencarian"])
+            print("[API Startup] S-BERT warm-up completed")
+        except Exception as e:
+            print(f"[API Startup] S-BERT warm-up skipped: {e}")
+
     # 5. Initialize Evaluator
     if evaluator is None:
         evaluator = IREvaluator()

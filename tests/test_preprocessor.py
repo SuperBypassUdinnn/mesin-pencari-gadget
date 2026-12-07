@@ -62,6 +62,16 @@ class TestRemoveStopwords:
         assert "bagus" in result
         assert "adalah" not in result
 
+    def test_domain_words_survive_stopword_removal(
+        self, preprocessor: IndonesianPreprocessor
+    ) -> None:
+        result = preprocessor.remove_stopwords(
+            ["kamera", "belakang", "dan", "depan", "dua", "tiga", "besar", "kecil"]
+        )
+        for word in ("kamera", "belakang", "depan", "dua", "tiga", "besar", "kecil"):
+            assert word in result
+        assert "dan" not in result
+
     def test_empty_list(self, preprocessor: IndonesianPreprocessor) -> None:
         assert preprocessor.remove_stopwords([]) == []
 
@@ -82,6 +92,28 @@ class TestStemTokens:
             "8gen2",
             "120hz",
             "4k",
+        ]
+
+    def test_protected_words_bypass_sastrawi_stemmer(
+        self, preprocessor: IndonesianPreprocessor
+    ) -> None:
+        # Brand names and proper nouns must not go through rule-based
+        # affix stripping (Sastrawi misparses bali/mali as bal-i/mal-i).
+        for word in ("xiaomi", "snapdragon", "bali", "mali"):
+            assert preprocessor.stem_tokens([word]) == [word]
+            assert preprocessor.preprocess(word) == [word]
+
+    def test_position_words_survive_full_pipeline(
+        self, preprocessor: IndonesianPreprocessor
+    ) -> None:
+        assert preprocessor.preprocess("kamera belakang") == ["kamera", "belakang"]
+        assert preprocessor.preprocess("kamera depan") == ["kamera", "depan"]
+        assert preprocessor.preprocess("dua kamera belakang 50 MP") == [
+            "dua",
+            "kamera",
+            "belakang",
+            "50",
+            "mp",
         ]
 
     def test_empty_list(self, preprocessor: IndonesianPreprocessor) -> None:
