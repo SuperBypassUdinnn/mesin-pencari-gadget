@@ -897,6 +897,7 @@ CSS = """
   table {
     width: 100%; border-collapse: collapse; margin: 8pt 0 12pt 0;
     font-size: 10pt; line-height: 1.3;
+    border: 1px solid #374151;
   }
   th, td { border: 1px solid #374151; padding: 4pt 6pt; vertical-align: top; text-align: left; }
   th { background-color: #e5e7eb; font-weight: bold; text-align: center; }
